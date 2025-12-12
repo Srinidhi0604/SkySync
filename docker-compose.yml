@@ -1,0 +1,176 @@
+version: '3.9'
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_DB: cargos
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.2
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+    ports:
+      - "9200:9200"
+  api-gateway:
+    build:
+      context: .
+      dockerfile: ./services/api-gateway/Dockerfile
+    environment:
+      - AUTH_URL=http://auth:3001
+      - AGGREGATOR_URL=http://aggregator:3002
+      - BOOKING_URL=http://booking:3003
+      - LEDGER_URL=http://ledger:3004
+      - CONNECTOR_URL=http://connector-stub:3005
+      - GATEWAY_PORT=8080
+    depends_on:
+      - auth
+      - aggregator
+      - booking
+    ports:
+      - "8080:8080"
+  auth:
+    build:
+      context: .
+      dockerfile: ./services/auth/Dockerfile
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/cargos
+      - JWT_PRIVATE_KEY_PATH=/app/secrets/jwt_private.pem
+      - JWT_PUBLIC_KEY_PATH=/app/secrets/jwt_public.pem
+    volumes:
+      - ./secrets:/app/secrets:ro
+    depends_on:
+      - postgres
+    ports:
+      - "3001:3001"
+  aggregator:
+    build:
+      context: .
+      dockerfile: ./services/aggregator/Dockerfile
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/cargos
+      - REDIS_URL=redis://redis:6379
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - RABBITMQ_URL=amqp://rabbitmq:5672
+      - LEDGER_URL=http://ledger:3004
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+      - elasticsearch
+    ports:
+      - "3002:3002"
+  booking:
+    build:
+      context: .
+      dockerfile: ./services/booking/Dockerfile
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/cargos
+      - REDIS_URL=redis://redis:6379
+      - CONNECTOR_URL=http://connector-stub:3005
+      - CONNECTOR_ALPHA_URL=http://connector-alpha:3006
+      - CONNECTOR_BRAVO_URL=http://connector-bravo:3007
+      - CONNECTOR_CHARLIE_URL=http://connector-charlie:3008
+      - RESERVATION_TTL_SECONDS=300
+      - CONNECTOR_RETRY_COUNT=3
+      - RABBITMQ_URL=amqp://rabbitmq:5672
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    ports:
+      - "3003:3003"
+  ledger:
+    build:
+      context: .
+      dockerfile: ./services/ledger/Dockerfile
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/cargos
+      - AUDIT_LOG_PATH=/data/audit.log
+      - AUDIT_HMAC_KEY_PATH=/app/secrets/audit_hmac.key
+      - RABBITMQ_URL=amqp://rabbitmq:5672
+    volumes:
+      - ./data:/data
+      - ./secrets:/app/secrets:ro
+    depends_on:
+      - postgres
+      - rabbitmq
+    ports:
+      - "3004:3004"
+  connector-stub:
+    build:
+      context: .
+      dockerfile: ./services/connector-stub/Dockerfile
+    ports:
+      - "3005:3005"
+  connector-alpha:
+    build:
+      context: .
+      dockerfile: ./services/connector-alpha/Dockerfile
+    ports:
+      - "3006:3006"
+  connector-bravo:
+    build:
+      context: .
+      dockerfile: ./services/connector-bravo/Dockerfile
+    ports:
+      - "3007:3007"
+  connector-charlie:
+    build:
+      context: .
+      dockerfile: ./services/connector-charlie/Dockerfile
+    ports:
+      - "3008:3008"
+  reconciliation:
+    build:
+      context: .
+      dockerfile: ./services/reconciliation/Dockerfile
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/cargos
+      - REDIS_URL=redis://redis:6379
+      - RECON_INTERVAL_MINUTES=60
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./data:/data
+    ports:
+      - "3010:3010"
+  settlement:
+    build:
+      context: .
+      dockerfile: ./services/settlement/Dockerfile
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/cargos
+      - SETTLEMENT_INTERVAL_MINUTES=60
+    depends_on:
+      - postgres
+    volumes:
+      - ./data:/data
+    ports:
+      - "3011:3011"
+  frontend:
+    build:
+      context: .
+      dockerfile: ./services/frontend/Dockerfile
+    depends_on:
+      - api-gateway
+    ports:
+      - "8081:80"
+volumes:
+  pgdata:
+
