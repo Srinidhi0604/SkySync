@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+  <meta charset="utf-8" />
+  <title>CargoShare</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="gateway-url" content="http://localhost:8080" />
+  <link rel="icon" href="data:," />
+  <script>
+    // Simple shim to avoid "process is not defined" in browser bundles.
+    window.process = window.process || { env: {} };
+    var process = window.process;
+  </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="./bundle.js"></script>
+  </body>
+</html>
+
+
