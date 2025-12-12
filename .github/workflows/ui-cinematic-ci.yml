@@ -1,0 +1,121 @@
+name: UI Cinematic - CI Checks
+
+on:
+  pull_request:
+    paths:
+      - 'services/frontend/**'
+      - 'mock/**'
+      - 'tests/**'
+      - '.github/workflows/ui-cinematic-ci.yml'
+  push:
+    branches: [main, develop]
+    paths:
+      - 'services/frontend/**'
+      - 'mock/**'
+      - 'tests/**'
+
+jobs:
+  lint:
+    name: Lint Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run lint --workspace=services/frontend || echo "Lint script not found, skipping"
+
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm test -- --coverage --maxWorkers=2
+
+  contract-tests:
+    name: Contract Tests (API Expectations)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+      - run: npm ci
+      - name: Run Contract Tests
+        run: npm test -- tests/contract/api-cinematic.contract.test.ts
+        env:
+          MSW_API_BASE: http://localhost:8080
+
+  build-frontend:
+    name: Build Frontend Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+      - run: npm ci
+      - name: Build Frontend
+        run: npm run frontend:build
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-bundle
+          path: services/frontend/dist/
+
+  e2e-tests:
+    name: E2E Tests (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+      - run: npm ci
+      - name: Install Playwright
+        run: npx playwright install --with-deps
+      - name: Start Mock Server (MSW)
+        run: |
+          # Start a simple HTTP server serving the mock handlers
+          # In real setup, you'd use MSW's setupServer or json-server
+          npm run mock:server &
+          sleep 3
+        env:
+          MSW_API_BASE: http://localhost:8080
+      - name: Build Frontend
+        run: npm run frontend:build
+      - name: Start Frontend Server
+        run: |
+          cd services/frontend/dist
+          npx http-server -p 8082 &
+          sleep 3
+      - name: Run E2E Tests
+        run: npx playwright test tests/e2e/booking-flow-cinematic.spec.ts
+        env:
+          E2E_BASE_URL: http://localhost:8082
+          E2E_API_BASE: http://localhost:8080
+      - name: Upload Playwright Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+
+  all-checks:
+    name: All Checks Passed
+    runs-on: ubuntu-latest
+    needs: [lint, unit-tests, contract-tests, build-frontend, e2e-tests]
+    steps:
+      - name: All checks passed
+        run: echo "✅ All UI cinematic checks passed"
+

@@ -8,24 +8,16 @@ import React, {
   useCallback
 } from "react";
 import { createRoot } from "react-dom/client";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls, Line } from "@react-three/drei";
-import * as THREE from "three";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutGrid,
   Box,
-  Users,
-  Map as MapIcon,
+  ChevronDown,
   Settings,
   Bell,
   Search,
   Plane,
-  Anchor,
   TrendingUp,
-  MoreHorizontal,
-  CloudLightning,
-  Calendar,
   Zap,
   DollarSign,
   ArrowRight,
@@ -33,20 +25,37 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
-  FileText,
   LogOut,
   Package,
   LogIn,
   RefreshCw,
-  Info,
   Shield,
   Activity,
-  BookOpen
+  Menu,
+  FileText,
+  Truck,
+  BarChart3,
+  Users,
+  Globe
 } from "lucide-react";
 
 import { FreightIndexWidget } from "./components/FreightIndexWidget";
 import { ShipmentTimeline, mapBookingToTimeline } from "./components/ShipmentTimeline";
 import { RateSearchBookingView } from "./components/RateSearchBooking";
+import { CapabilitiesPage } from "./components/CapabilitiesPage";
+import { LandingPage } from "./pages/LandingPage";
+
+// Cinematic UI pages (Still dark mode, might need refactoring or removal if full light mode is required)
+// For now, I will keep them but prioritize the new Light Theme app structure
+import { DashboardPage as CinematicDashboard } from "./pages/cinematic/DashboardPage";
+import { SearchCapacityPage as CinematicSearch } from "./pages/cinematic/SearchCapacityPage";
+import { RateSearchBookingPage as CinematicRateSearch } from "./pages/cinematic/RateSearchBookingPage";
+import { ShipmentTrackingPage as CinematicTracking } from "./pages/cinematic/ShipmentTrackingPage";
+import { SystemStatusPage as CinematicStatus } from "./pages/cinematic/SystemStatusPage";
+import { AirlineAdminPage as CinematicAdmin } from "./pages/cinematic/AirlineAdminPage";
+import { ReconciliationPage as CinematicReconciliation } from "./pages/cinematic/ReconciliationPage";
+import { SettingsPage as CinematicSettings } from "./pages/cinematic/SettingsPage";
+import { FEATURE_FLAG_NEW_UI } from "./services/api-cinematic";
 
 // --- API CONFIG ---
 const base =
@@ -77,43 +86,52 @@ type Booking = {
   created_at?: string;
 };
 
+type UserRole = "forwarder" | "carrier" | "admin";
 type User = {
   email: string;
   token: string;
+  role: UserRole;
 };
 
 type Toast = { id: string; message: string; type: "success" | "error" | "info" };
 
 // --- Toasts ---
 const ToastContext = createContext<{ showToast: (msg: string, type?: Toast["type"]) => void }>({ showToast: () => {} });
+const useToast = () => useContext(ToastContext);
 
 const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const showToast = (message: string, type: Toast["type"] = "info") => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4000);
-  };
+  const showToast = useCallback((message: string, type: Toast["type"] = "info") => {
+    const id = `${Date.now()}-${Math.random()}`;
+    setToasts((t) => [...t, { id, message, type }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
+  }, []);
+
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
+      <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2">
         <AnimatePresence>
           {toasts.map((t) => (
             <motion.div
               key={t.id}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              className={`min-w-[240px] px-4 py-3 rounded-lg shadow-lg border text-sm ${
+              initial={{ opacity: 0, y: 20, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.95 }}
+              className={`px-4 py-3 rounded-lg shadow-lg backdrop-blur-sm border ${
                 t.type === "success"
-                  ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-100"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                   : t.type === "error"
-                  ? "bg-red-500/15 border-red-500/40 text-red-100"
-                  : "bg-[#222] border-[#333] text-white"
+                  ? "bg-red-50 text-red-700 border-red-200"
+                  : "bg-blue-50 text-blue-700 border-blue-200"
               }`}
             >
-              {t.message}
+              <div className="flex items-center gap-2 text-sm font-medium">
+                {t.type === "success" && <CheckCircle2 size={16} />}
+                {t.type === "error" && <AlertCircle size={16} />}
+                {t.type === "info" && <Bell size={16} />}
+                {t.message}
+              </div>
             </motion.div>
           ))}
         </AnimatePresence>
@@ -122,29 +140,25 @@ const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   );
 };
 
-const useToast = () => useContext(ToastContext);
-
 // --- Error Boundary ---
-class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
+class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error: Error | null }> {
   constructor(props: any) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, error: null };
   }
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  componentDidCatch(err: any) {
-    console.error("UI error", err);
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
   }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="w-full h-full flex items-center justify-center bg-[#050505] text-white">
-          <div className="p-6 rounded-xl border border-[#333] bg-[#0b0b0b]">
-            <h2 className="text-lg font-bold mb-2">Something went wrong</h2>
-            <p className="text-sm text-[#888] mb-4">Try refreshing the page.</p>
-            <button className="px-4 py-2 bg-white text-black rounded-lg" onClick={() => window.location.reload()}>
-              Reload
+        <div className="min-h-screen bg-white flex items-center justify-center p-8 text-[#1A1A1A]">
+          <div className="text-center">
+            <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+            <h1 className="text-2xl font-bold mb-2">Something went wrong</h1>
+            <p className="text-gray-500 mb-4">{this.state.error?.message}</p>
+            <button onClick={() => window.location.reload()} className="px-6 py-2 bg-[#1A1A1A] text-white rounded-lg font-medium">
+              Reload Page
             </button>
           </div>
         </div>
@@ -154,1094 +168,869 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
   }
 }
 
-// --- MOCK DATA FOR DISPLAY ---
-const TEAM_DATA = [
-  { name: "Alex Chen", role: "Logistics Lead", status: "online" },
-  { name: "Sarah Miller", role: "Flight Coord", status: "busy" },
-  { name: "James Wilson", role: "Ground Ops", status: "offline" },
-];
+// --- Idempotency Key ---
+function generateIdempotencyKey(): string {
+  return `ui-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+}
 
-// --- UTILS ---
-const getPosition = (lat: number, lon: number, radius: number) => {
-  const phi = (90 - lat) * (Math.PI / 180);
-  const theta = (lon + 180) * (Math.PI / 180);
-  const x = -(radius * Math.sin(phi) * Math.cos(theta));
-  const z = radius * Math.sin(phi) * Math.sin(theta);
-  const y = radius * Math.cos(phi);
-  return new THREE.Vector3(x, y, z);
-};
-
-const generateCurves = (count: number, radius: number) => {
-  const curves = [];
-  for (let i = 0; i < count; i++) {
-    const startLat = (Math.random() - 0.5) * 160;
-    const startLon = (Math.random() - 0.5) * 360;
-    const endLat = (Math.random() - 0.5) * 160;
-    const endLon = (Math.random() - 0.5) * 360;
-
-    const start = getPosition(startLat, startLon, radius);
-    const end = getPosition(endLat, endLon, radius);
-
-    const mid = start.clone().add(end).multiplyScalar(0.5).normalize().multiplyScalar(radius * 1.5);
-
-    const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-    const points = curve.getPoints(50);
-    curves.push(points);
-  }
-  return curves;
-};
-
-const generateIdempotencyKey = () => `ui-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-const Spinner = () => (
-  <div className="flex items-center gap-2 text-xs text-[#777]">
-    <div className="w-4 h-4 border-2 border-white/50 border-t-transparent rounded-full animate-spin" />
-    Loading...
-  </div>
-);
-
-// --- Hash Router (UI-only, no server routing required) ---
+// --- Hash Router ---
 type Route =
+  | { name: "landing" }
   | { name: "dashboard" }
   | { name: "capacity" }
-  | { name: "bookings_search" }
+  | { name: "bookings" }
   | { name: "booking_detail"; id: string }
+  | { name: "tracking" }
+  | { name: "analytics" }
   | { name: "admin" }
-  | { name: "status" };
+  | { name: "status" }
+  | { name: "reconciliation" }
+  | { name: "settings" }
+  | { name: "capabilities" };
 
 function parseHash(): Route {
   const raw = (typeof window !== "undefined" && window.location.hash) || "";
   const h = raw.startsWith("#") ? raw.slice(1) : raw;
   const path = h.startsWith("/") ? h : `/${h}`;
-  if (path.startsWith("/bookings/search")) return { name: "bookings_search" };
-  const m = path.match(/^\/bookings\/([^/]+)$/);
-  if (m) return { name: "booking_detail", id: decodeURIComponent(m[1]) };
+  if (path === "" || path === "/") return { name: "landing" }; // Default to Landing Page if root
   if (path.startsWith("/capacity")) return { name: "capacity" };
+  if (path.startsWith("/bookings/")) {
+    const m = path.match(/^\/bookings\/([^/]+)$/);
+    if (m) return { name: "booking_detail", id: decodeURIComponent(m[1]) };
+  }
+  if (path.startsWith("/bookings")) return { name: "bookings" };
+  if (path.startsWith("/tracking")) return { name: "tracking" };
+  if (path.startsWith("/analytics")) return { name: "analytics" };
   if (path.startsWith("/admin")) return { name: "admin" };
   if (path.startsWith("/status")) return { name: "status" };
-  return { name: "dashboard" };
+  if (path.startsWith("/reconciliation")) return { name: "reconciliation" };
+  if (path.startsWith("/settings")) return { name: "settings" };
+  if (path.startsWith("/capabilities")) return { name: "capabilities" };
+  if (path.startsWith("/dashboard")) return { name: "dashboard" };
+  
+  return { name: "landing" };
 }
 
 function navigateHash(path: string) {
-  if (typeof window === "undefined") return;
-  const next = path.startsWith("#") ? path : `#${path.startsWith("/") ? path : `/${path}`}`;
-  window.location.hash = next;
+  window.location.hash = path;
 }
 
-// --- 3D COMPONENTS ---
-const Globe = () => {
-  const earthRadius = 2;
-  const curves = useMemo(() => generateCurves(16, earthRadius), []);
-  const groupRef = useRef<THREE.Group>(null);
+// --- RBAC helpers ---
+function inferRoleFromEmail(email: string): UserRole {
+  const lower = email.toLowerCase();
+  if (lower.includes("platform_admin")) return "admin";
+  if (lower.includes("airline_admin")) return "carrier";
+  return "forwarder";
+}
 
-  useFrame(() => {
-    if (groupRef.current) {
-      groupRef.current.rotation.y += 0.0005;
-    }
-  });
+function canAccess(route: Route, role: UserRole): boolean {
+  const name = route.name;
+  if (name === "landing") return true;
+  if (["dashboard", "capacity", "bookings", "booking_detail", "tracking", "analytics", "capabilities", "status"].includes(name)) {
+    return true; // readable by all roles
+  }
+  if (name === "admin") return role === "admin" || role === "carrier";
+  if (name === "reconciliation" || name === "settings") return role === "admin";
+  return false;
+}
+
+// --- STRIPE-STYLE NAVIGATION (LIGHT THEME) ---
+type NavItem = {
+  label: string;
+  href?: string;
+  children?: { label: string; href: string; description?: string; icon?: React.ReactNode }[];
+};
+
+const navItems: NavItem[] = [
+  {
+    label: "Products",
+    children: [
+      { label: "Search Capacity", href: "/capacity", description: "Find available cargo space", icon: <Search size={20} /> },
+      { label: "Rate Search", href: "/bookings", description: "Compare rates across modes", icon: <DollarSign size={20} /> },
+      { label: "Shipment Tracking", href: "/tracking", description: "Track your shipments", icon: <Truck size={20} /> },
+    ],
+  },
+  {
+    label: "Solutions",
+    children: [
+      { label: "Capabilities", href: "/capabilities", description: "Platform features", icon: <Globe size={20} /> },
+      { label: "Analytics", href: "/analytics", description: "Business intelligence", icon: <BarChart3 size={20} /> },
+    ],
+  },
+  {
+    label: "Admin",
+    children: [
+      { label: "Airline Portal", href: "/admin", description: "Manage capacity", icon: <Shield size={20} /> },
+      { label: "Reconciliation", href: "/reconciliation", description: "Financial reports", icon: <FileText size={20} /> },
+      { label: "System Status", href: "/status", description: "Service health", icon: <Activity size={20} /> },
+    ],
+  },
+  { label: "Dashboard", href: "/dashboard" },
+];
+
+const NavDropdown: React.FC<{ item: NavItem; isOpen: boolean; onToggle: () => void }> = ({ item, isOpen, onToggle }) => {
+  if (!item.children) {
+    return (
+      <button
+        onClick={() => navigateHash(item.href || "/dashboard")}
+        className="px-4 py-2 text-[15px] font-medium text-gray-600 hover:text-[#1A1A1A] transition-colors"
+      >
+        {item.label}
+      </button>
+    );
+  }
 
   return (
-    <group ref={groupRef}>
-      <mesh>
-        <sphereGeometry args={[earthRadius, 64, 64]} />
-        <meshPhysicalMaterial color="#080808" roughness={0.8} metalness={0.2} clearcoat={0.0} />
-      </mesh>
-      <mesh>
-        <sphereGeometry args={[earthRadius + 0.005, 32, 32]} />
-        <meshBasicMaterial color="#333" wireframe transparent opacity={0.3} />
-      </mesh>
-      {curves.map((curve, i) => (
-        <Line key={i} points={curve} color="white" lineWidth={1} transparent opacity={0.4} />
-      ))}
-    </group>
+    <div className="relative">
+      <button
+        onClick={onToggle}
+        className={`px-4 py-2 text-[15px] font-medium transition-colors flex items-center gap-1 ${
+          isOpen ? "text-[#1A1A1A]" : "text-gray-600 hover:text-[#1A1A1A]"
+        }`}
+      >
+        {item.label}
+        <ChevronDown size={14} className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+      </button>
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.15 }}
+            className="absolute top-full left-0 mt-2 w-72 bg-white border border-gray-100 rounded-xl shadow-2xl shadow-gray-200/50 overflow-hidden z-50"
+          >
+            <div className="p-2">
+              {item.children.map((child) => (
+                <button
+                  key={child.href}
+                  onClick={() => {
+                    navigateHash(child.href);
+                    onToggle();
+                  }}
+                  className="w-full flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors text-left group"
+                >
+                  <div className="p-2 rounded-lg bg-gray-50 text-blue-600 group-hover:bg-blue-50 transition-colors">
+                    {child.icon}
+                  </div>
+                  <div>
+                    <div className="text-[14px] font-medium text-[#1A1A1A]">{child.label}</div>
+                    {child.description && <div className="text-[12px] text-gray-500 mt-0.5">{child.description}</div>}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 };
 
-const Scene = () => (
-  <Canvas camera={{ position: [0, 0, 7], fov: 45 }}>
-    <ambientLight intensity={2} />
-    <directionalLight position={[5, 5, 5]} intensity={1} color="#ffffff" />
-    <directionalLight position={[-5, 0, -5]} intensity={0.5} color="#eeeeee" />
-    <Globe />
-    <OrbitControls enableZoom={false} autoRotate autoRotateSpeed={0.3} enablePan={false} />
-  </Canvas>
-);
+const Navigation: React.FC<{
+  user: User | null;
+  onLogout: () => void;
+  onOpenLogin: () => void;
+}> = ({ user, onLogout, onOpenLogin }) => {
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
 
-// --- UI COMPONENTS ---
-const GlassCard: React.FC<{ children?: React.ReactNode; className?: string; delay?: number; onClick?: () => void }> = ({
-  children,
-  className = "",
-  delay = 0,
-  onClick,
-}) => (
+  useEffect(() => {
+    const handleClickOutside = () => {
+      setOpenDropdown(null);
+      setUserMenuOpen(false);
+    };
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, []);
+
+  return (
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-xl border-b border-gray-100">
+      <div className="max-w-7xl mx-auto px-6">
+        <div className="flex items-center justify-between h-16">
+          {/* Logo */}
+          <div className="flex items-center gap-8">
+            <button onClick={() => navigateHash("/dashboard")} className="flex items-center gap-2 group">
+              <div className="w-8 h-8 bg-[#1A1A1A] rounded-lg flex items-center justify-center text-white">
+                {/* @ts-ignore */}
+                <iconify-icon icon="solar:box-minimalistic-linear" width="20"></iconify-icon>
+              </div>
+              <span className="font-bold text-xl tracking-tight text-[#1A1A1A]">SkySync</span>
+            </button>
+
+            {/* Desktop Nav */}
+            <div className="hidden lg:flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+              {navItems.map((item) => (
+                <NavDropdown
+                  key={item.label}
+                  item={item}
+                  isOpen={openDropdown === item.label}
+                  onToggle={() => setOpenDropdown(openDropdown === item.label ? null : item.label)}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Right Side */}
+          <div className="flex items-center gap-4">
+            {user ? (
+              <div className="relative" onClick={(e) => e.stopPropagation()}>
+                <button
+                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-50 hover:bg-gray-100 transition-colors border border-gray-200"
+                >
+                  <div className="w-7 h-7 rounded-full bg-[#1A1A1A] text-white flex items-center justify-center text-xs font-bold">
+                    {user.email.charAt(0).toUpperCase()}
+                  </div>
+                  <span className="hidden sm:block text-sm text-[#1A1A1A] max-w-[120px] truncate">{user.email.split("@")[0]}</span>
+                  <span className="hidden md:block text-xs font-semibold text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full capitalize">
+                    {user.role}
+                  </span>
+                  <ChevronDown size={14} className={`text-gray-500 transition-transform ${userMenuOpen ? "rotate-180" : ""}`} />
+                </button>
+                <AnimatePresence>
+                  {userMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 8 }}
+                      className="absolute right-0 top-full mt-2 w-56 bg-white border border-gray-100 rounded-xl shadow-2xl shadow-gray-200/50 overflow-hidden"
+                    >
+                      <div className="p-3 border-b border-gray-100">
+                        <div className="text-sm text-[#1A1A1A] font-medium">{user.email}</div>
+                        <div className="text-xs text-gray-500 mt-0.5">Logged in</div>
+                      </div>
+                      <div className="p-2">
+                        <button
+                          onClick={() => {
+                            navigateHash("/settings");
+                            setUserMenuOpen(false);
+                          }}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-50 text-gray-600 hover:text-[#1A1A1A] transition-colors text-left text-sm"
+                        >
+                          <Settings size={16} />
+                          Settings
+                        </button>
+                        <button
+                          onClick={onLogout}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-red-50 text-gray-600 hover:text-red-600 transition-colors text-left text-sm"
+                        >
+                          <LogOut size={16} />
+                          Sign out
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            ) : (
+              <button
+                onClick={onOpenLogin}
+                className="px-5 py-2 bg-[#1A1A1A] text-white text-sm font-medium rounded-full hover:bg-black transition-colors shadow-lg shadow-gray-200"
+              >
+                Sign in
+              </button>
+            )}
+
+            {/* Mobile Menu Button */}
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="lg:hidden p-2 text-gray-600 hover:text-[#1A1A1A] transition-colors"
+            >
+              {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Menu */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="lg:hidden bg-white border-t border-gray-100"
+          >
+            <div className="px-6 py-4 space-y-1">
+              {navItems.map((item) =>
+                item.children ? (
+                  <div key={item.label} className="py-2">
+                    <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">{item.label}</div>
+                    {item.children.map((child) => (
+                      <button
+                        key={child.href}
+                        onClick={() => {
+                          navigateHash(child.href);
+                          setMobileMenuOpen(false);
+                        }}
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-50 text-gray-600 hover:text-[#1A1A1A] transition-colors text-left"
+                      >
+                        {child.icon}
+                        <span>{child.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <button
+                    key={item.label}
+                    onClick={() => {
+                      navigateHash(item.href || "/");
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full px-3 py-2 rounded-lg hover:bg-gray-50 text-gray-600 hover:text-[#1A1A1A] transition-colors text-left"
+                  >
+                    {item.label}
+                  </button>
+                )
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </nav>
+  );
+};
+
+// --- PAGE TRANSITION WRAPPER ---
+const pageVariants = {
+  initial: { opacity: 0, y: 20 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -20 },
+};
+
+const PageTransition: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = "" }) => (
   <motion.div
-    initial={{ opacity: 0, y: 10 }}
-    animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, y: 10 }}
-    transition={{ duration: 0.5, delay, ease: "easeOut" }}
-    onClick={onClick}
-    className={`bg-[#0a0a0a]/90 backdrop-blur-sm border border-[#1f1f1f] rounded-2xl p-6 shadow-xl shadow-black/40 ${className}`}
+    variants={pageVariants}
+    initial="initial"
+    animate="animate"
+    exit="exit"
+    transition={{ duration: 0.3, ease: "easeOut" }}
+    className={className}
   >
     {children}
   </motion.div>
 );
 
-const NavItem = ({ icon, active = false, onClick, label }: { icon: React.ReactNode; active?: boolean; onClick: () => void; label: string }) => (
-  <div className="relative group w-full flex justify-center">
-    <button
-      onClick={onClick}
-      className={`p-3 rounded-xl transition-all duration-200 relative ${active ? "text-white bg-white/10" : "text-[#444] hover:text-white hover:bg-white/5"}`}
-    >
-      {icon}
-      {active && <div className="absolute -right-5 top-1/2 -translate-y-1/2 w-1 h-8 bg-white rounded-l-full" />}
-    </button>
-    <span className="absolute left-16 top-1/2 -translate-y-1/2 px-2 py-1 bg-[#222] text-white text-[10px] rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap border border-[#333]">
-      {label}
-    </span>
-  </div>
-);
+// --- DASHBOARD PAGE (LIGHT THEME) ---
+const DashboardPage: React.FC<{ user: User | null; bookings: Booking[] }> = ({ user, bookings }) => (
+  <PageTransition className="min-h-screen pt-24 pb-12 px-6 bg-white text-[#1A1A1A]">
+    <div className="max-w-7xl mx-auto">
+      <div className="mb-12">
+        <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#1A1A1A] mb-4">
+          Welcome back{user ? `, ${user.email.split("@")[0]}` : ""}
+        </h1>
+        <p className="text-lg text-gray-500">Your cargo operations at a glance</p>
+      </div>
 
-const Sidebar = ({
-  activeTab,
-  setActiveTab,
-  user,
-  onLogout,
-}: {
-  activeTab: string;
-  setActiveTab: (t: string) => void;
-  user: User | null;
-  onLogout: () => void;
-}) => (
-  <aside className="w-20 h-full flex flex-col items-center py-8 gap-8 border-r border-[#1f1f1f] bg-[#050505] z-20">
-    <div className="p-2 bg-white rounded-xl shadow-lg shadow-white/10 cursor-pointer" onClick={() => setActiveTab("dashboard")}>
-      <Box className="w-6 h-6 text-black" strokeWidth={2.5} />
-    </div>
-
-    <nav className="flex flex-col gap-6 w-full items-center">
-      <NavItem icon={<LayoutGrid size={22} />} active={activeTab === "dashboard"} onClick={() => setActiveTab("dashboard")} label="Dashboard" />
-      <NavItem icon={<Search size={22} />} active={activeTab === "capacity"} onClick={() => setActiveTab("capacity")} label="Search Capacity" />
-      <NavItem icon={<BookOpen size={22} />} active={activeTab === "bookings_search"} onClick={() => setActiveTab("bookings_search")} label="Bookings" />
-      <NavItem icon={<Shield size={22} />} active={activeTab === "admin"} onClick={() => setActiveTab("admin")} label="Admin Portal" />
-      <NavItem icon={<Activity size={22} />} active={activeTab === "status"} onClick={() => setActiveTab("status")} label="System Status" />
-    </nav>
-
-    <div className="mt-auto flex flex-col gap-6 items-center">
-      <NavItem icon={<Settings size={22} />} active={activeTab === "settings"} onClick={() => setActiveTab("settings")} label="Settings" />
-      {user ? (
-        <div className="relative group">
-          <div className="w-8 h-8 rounded-full bg-emerald-600 border border-emerald-400 flex items-center justify-center cursor-pointer hover:border-white transition-colors">
-            <span className="text-[10px] font-bold text-white">{user.email.charAt(0).toUpperCase()}</span>
-          </div>
-          <button
-            onClick={onLogout}
-            className="absolute left-12 top-1/2 -translate-y-1/2 px-2 py-1 bg-[#222] text-white text-[10px] rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap border border-[#333] flex items-center gap-1"
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+        {[
+          { label: "Active Shipments", value: "24", change: "+12%", icon: Package },
+          { label: "Total Revenue", value: "$2.4M", change: "+8%", icon: DollarSign },
+          { label: "Capacity Utilized", value: "78%", change: "+5%", icon: TrendingUp },
+          { label: "Bookings Today", value: String(bookings.length), change: "+3", icon: CheckCircle2 },
+        ].map((stat, idx) => (
+          <motion.div
+            key={stat.label}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: idx * 0.1 }}
+            className="bg-white border border-gray-200 rounded-2xl p-6 hover:shadow-lg hover:shadow-gray-100 transition-all duration-300"
           >
-            <LogOut size={10} /> Logout
-          </button>
-        </div>
-      ) : (
-        <div className="w-8 h-8 rounded-full bg-[#1a1a1a] border border-[#333] flex items-center justify-center">
-          <span className="text-[10px] font-bold text-[#666]">?</span>
-        </div>
-      )}
-    </div>
-  </aside>
-);
-
-const Header = ({ viewMode, setViewMode, notificationsOpen, setNotificationsOpen, user }: any) => (
-  <header className="flex justify-between items-center mb-6 px-2 pt-6 relative z-30">
-    <div className="flex items-center gap-6">
-      <h1 className="text-xl font-semibold tracking-tight text-white flex items-center gap-2 select-none">CargoShare</h1>
-      <div className="h-4 w-[1px] bg-[#333]" />
-      <div className="flex gap-1 bg-[#111] p-1 rounded-full border border-[#222]">
-        {["Overview", "Time", "Forecast"].map((mode) => (
-          <button
-            key={mode}
-            onClick={() => setViewMode(mode.toLowerCase())}
-            className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              viewMode === mode.toLowerCase() ? "bg-white text-black shadow-sm font-semibold" : "text-[#666] hover:text-white"
-            }`}
-          >
-            {mode}
-          </button>
+            <div className="flex items-center justify-between mb-4">
+              <div className="p-2 rounded-lg bg-blue-50">
+                <stat.icon size={20} className="text-blue-600" />
+              </div>
+              <span className="text-xs text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full font-medium">{stat.change}</span>
+            </div>
+            <div className="text-2xl font-bold text-[#1A1A1A] mb-1">{stat.value}</div>
+            <div className="text-sm text-gray-500">{stat.label}</div>
+          </motion.div>
         ))}
       </div>
-    </div>
 
-    <div className="flex items-center gap-6">
-      {user && <span className="text-xs text-[#666]">{user.email}</span>}
-      <div className="relative">
-        <button onClick={() => setNotificationsOpen(!notificationsOpen)} className="relative group">
-          <Bell className={`w-5 h-5 transition-colors ${notificationsOpen ? "text-white" : "text-[#444] hover:text-white"}`} />
-          <div className="absolute -top-1 -right-0.5 w-2 h-2 bg-white rounded-full border border-black" />
-        </button>
-        <AnimatePresence>
-          {notificationsOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              className="absolute right-0 top-8 w-72 bg-[#111] border border-[#222] rounded-xl shadow-2xl p-4 z-50"
-            >
-              <div className="flex justify-between items-center mb-3">
-                <h4 className="text-xs font-semibold text-white">Notifications</h4>
-                <span className="text-[10px] text-[#666]">Mark all read</span>
-              </div>
-              <div className="space-y-3">
-                <div className="flex gap-3 items-start">
-                  <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 shrink-0" />
-                  <div>
-                    <p className="text-xs text-white">System Ready</p>
-                    <p className="text-[10px] text-[#555] mt-0.5">All services connected.</p>
-                  </div>
-                </div>
-                <div className="flex gap-3 items-start">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
-                  <div>
-                    <p className="text-xs text-white">Backend Online</p>
-                    <p className="text-[10px] text-[#555] mt-0.5">API Gateway at {base}</p>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
-  </header>
-);
-
-// --- LOGIN PAGE ---
-const LoginPage = ({ onLogin, error, loading }: { onLogin: (email: string, password: string) => void; error: string; loading: boolean }) => {
-  const [email, setEmail] = useState("forwarder@example.com");
-  const [password, setPassword] = useState("password");
-
-  return (
-    <div className="flex-1 flex items-center justify-center z-10 relative">
-      <GlassCard className="w-96 !bg-[#050505]/90">
-        <div className="flex items-center gap-3 mb-8">
-          <div className="p-3 bg-white rounded-xl">
-            <Box className="w-6 h-6 text-black" strokeWidth={2.5} />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-white">CargoShare</h2>
-            <p className="text-xs text-[#666]">Air Cargo Capacity Platform</p>
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <div>
-            <label className="text-xs text-[#666] uppercase tracking-wider block mb-2">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-[#111] border border-[#222] rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-white/50"
-              placeholder="Enter your email"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-[#666] uppercase tracking-wider block mb-2">Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-[#111] border border-[#222] rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-white/50"
-              placeholder="Enter your password"
-            />
-          </div>
-
-          {error && (
-            <div className="flex items-center gap-2 text-red-400 text-xs bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-              <AlertCircle size={14} />
-              {error}
-            </div>
-          )}
-
-          <button
-            onClick={() => onLogin(email, password)}
-            disabled={loading}
-            className="w-full py-3 bg-white text-black font-semibold rounded-lg hover:bg-[#ddd] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            {loading ? (
-              <span>Signing in...</span>
-            ) : (
-              <>
-                <LogIn size={16} /> Sign In
-              </>
-            )}
-          </button>
-        </div>
-
-        <div className="mt-6 pt-4 border-t border-[#1f1f1f]">
-          <p className="text-[10px] text-[#555] text-center">
-            Demo accounts: forwarder@example.com, airline_admin@example.com, platform_admin@example.com
-            <br />
-            Password: password
-          </p>
-        </div>
-      </GlassCard>
-    </div>
-  );
-};
-
-// --- SEARCH PAGE ---
-const SearchPage = ({ onBook, showToast }: { onBook: (flight: Flight, amount: number) => Promise<void>; showToast: (msg: string, type?: any) => void }) => {
-  const [origin, setOrigin] = useState("DEL");
-  const [destination, setDestination] = useState("LHR");
-  const [airline, setAirline] = useState<string>("");
-  const [minCapacity, setMinCapacity] = useState<number>(0);
-  const [dateFrom, setDateFrom] = useState<string>("");
-  const [dateTo, setDateTo] = useState<string>("");
-  const [sort, setSort] = useState<{ key: "departure" | "available"; dir: "asc" | "desc" }>({ key: "departure", dir: "asc" });
-  const [flights, setFlights] = useState<Flight[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [bookingFlight, setBookingFlight] = useState<Flight | null>(null);
-  const [bookingAmount, setBookingAmount] = useState(500);
-  const [bookingStatus, setBookingStatus] = useState("");
-  const [page, setPage] = useState(1);
-  const pageSize = 10;
-
-  const searchFlights = async () => {
-    setLoading(true);
-    setError("");
-    setPage(1);
-    try {
-      const res = await fetch(`${base}/search?origin=${origin}&destination=${destination}`);
-      const json = await res.json();
-      if (Array.isArray(json)) {
-        setFlights(json);
-      } else {
-        setError(json.error || "Search failed");
-      }
-    } catch (err: any) {
-      setError(err.message || "Network error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const filtered = useMemo(() => {
-    let list = flights.slice();
-    if (airline) list = list.filter((f) => f.airline_id === airline);
-    if (minCapacity > 0) list = list.filter((f) => f.available_kg >= minCapacity);
-    if (dateFrom) list = list.filter((f) => new Date(f.departure_time) >= new Date(dateFrom));
-    if (dateTo) list = list.filter((f) => new Date(f.departure_time) <= new Date(dateTo));
-    list.sort((a, b) => {
-      if (sort.key === "departure") {
-        const diff = new Date(a.departure_time).getTime() - new Date(b.departure_time).getTime();
-        return sort.dir === "asc" ? diff : -diff;
-      }
-      const diff = a.available_kg - b.available_kg;
-      return sort.dir === "asc" ? diff : -diff;
-    });
-    return list;
-  }, [flights, airline, minCapacity, dateFrom, dateTo, sort]);
-
-  const visible = filtered.slice(0, page * pageSize);
-
-  const handleBook = async () => {
-    if (!bookingFlight) return;
-    setBookingStatus("booking...");
-    try {
-      await onBook(bookingFlight, bookingAmount);
-      setBookingStatus("Booking confirmed!");
-      showToast("Booking confirmed", "success");
-      setBookingFlight(null);
-      searchFlights(); // Refresh
-    } catch (err: any) {
-      const msg = err.message || "Booking failed";
-      setBookingStatus(msg);
-      showToast(msg, "error");
-    }
-  };
-
-  return (
-    <div className="flex-1 p-6 z-10 relative overflow-y-auto">
-      <div className="max-w-5xl mx-auto">
-        <GlassCard className="mb-6">
-          <h2 className="text-lg font-bold text-white mb-4">Search Available Capacity</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-            <div>
-              <label className="text-xs text-[#666] uppercase tracking-wider block mb-2">Origin</label>
-              <input
-                aria-label="Origin"
-                value={origin}
-                onChange={(e) => setOrigin(e.target.value.toUpperCase())}
-                className="w-full bg-[#111] border border-[#222] rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-white/50"
-                placeholder="DEL"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-[#666] uppercase tracking-wider block mb-2">Destination</label>
-              <input
-                aria-label="Destination"
-                value={destination}
-                onChange={(e) => setDestination(e.target.value.toUpperCase())}
-                className="w-full bg-[#111] border border-[#222] rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-white/50"
-                placeholder="LHR"
-              />
-            </div>
-            <div className="flex items-end gap-2">
-              <button
-                onClick={searchFlights}
-                disabled={loading}
-                className="flex-1 px-6 py-3 bg-white text-black font-semibold rounded-lg hover:bg-[#ddd] transition-colors flex items-center gap-2 justify-center"
-              >
-                <Search size={16} />
-                {loading ? "Searching..." : "Search"}
-              </button>
-              {loading && <Spinner />}
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 md:grid-cols-5 gap-4">
-            <div>
-              <label className="text-xs text-[#666] uppercase tracking-wider block mb-2">Airline</label>
-              <select
-                aria-label="Airline"
-                value={airline}
-                onChange={(e) => setAirline(e.target.value)}
-                className="w-full bg-[#111] border border-[#222] rounded-lg px-3 py-2 text-sm text-white"
-              >
-                <option value="">Any</option>
-                <option value="ALPHA">ALPHA</option>
-                <option value="BRAVO">BRAVO</option>
-                <option value="CHARLIE">CHARLIE</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-xs text-[#666] uppercase tracking-wider block mb-2">Min Capacity (kg)</label>
-              <input
-                aria-label="Minimum capacity"
-                type="number"
-                value={minCapacity}
-                onChange={(e) => setMinCapacity(Number(e.target.value))}
-                className="w-full bg-[#111] border border-[#222] rounded-lg px-3 py-2 text-sm text-white"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-[#666] uppercase tracking-wider block mb-2">From</label>
-              <input
-                aria-label="Departure from"
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="w-full bg-[#111] border border-[#222] rounded-lg px-3 py-2 text-sm text-white"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-[#666] uppercase tracking-wider block mb-2">To</label>
-              <input
-                aria-label="Departure to"
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="w-full bg-[#111] border border-[#222] rounded-lg px-3 py-2 text-sm text-white"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-[#666] uppercase tracking-wider block mb-2">Sort</label>
-              <select
-                aria-label="Sort"
-                value={`${sort.key}-${sort.dir}`}
-                onChange={(e) => {
-                  const [key, dir] = e.target.value.split("-") as any;
-                  setSort({ key, dir });
-                }}
-                className="w-full bg-[#111] border border-[#222] rounded-lg px-3 py-2 text-sm text-white"
-              >
-                <option value="departure-asc">Departure ↑</option>
-                <option value="departure-desc">Departure ↓</option>
-                <option value="available-desc">Available kg ↓</option>
-                <option value="available-asc">Available kg ↑</option>
-              </select>
-            </div>
-          </div>
-
-          {error && <p className="text-red-400 text-xs mt-3">{error}</p>}
-        </GlassCard>
-
-        <GlassCard>
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-sm font-medium text-white">Results ({filtered.length})</h3>
-            <div className="text-[11px] text-[#666]">Showing {visible.length} of {filtered.length}</div>
-          </div>
-
-          {loading && (
-            <div className="space-y-2">
-              {[...Array(3)].map((_, i) => (
-                <div key={i} className="h-16 rounded-lg bg-[#111] border border-[#222] animate-pulse" />
-              ))}
-            </div>
-          )}
-
-          {!loading && filtered.length === 0 && (
-            <div className="text-center text-[#666] text-sm py-8">
-              No flights found. Adjust filters or retry.
-              <button className="block mx-auto mt-3 px-4 py-2 bg-white text-black rounded-lg" onClick={searchFlights}>Retry</button>
-            </div>
-          )}
-
-          {!loading && visible.length > 0 && (
-            <div className="space-y-3">
-              {visible.map((f) => (
-                <div
-                  key={f.flight_id}
-                  className="flex items-center justify-between p-4 bg-[#111] border border-[#222] rounded-xl hover:border-[#333] transition-colors"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="p-2 bg-[#1a1a1a] rounded-lg">
-                      <Plane size={20} className="text-white" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-semibold text-white">{f.flight_number}</h4>
-                      <p className="text-xs text-[#666]">
-                        {f.origin} → {f.destination}
-                      </p>
-                      <p className="text-[10px] text-[#555]">{new Date(f.departure_time).toLocaleString()}</p>
-                    </div>
-                  </div>
-                  <div className="text-right flex items-center gap-4">
-                    <div>
-                      <p className="text-lg font-bold text-emerald-400">{f.available_kg} kg</p>
-                      <p className="text-[10px] text-[#666] uppercase">Available</p>
-                    </div>
-                    <button
-                      onClick={() => setBookingFlight(f)}
-                      className="px-4 py-2 bg-white text-black text-xs font-semibold rounded-lg hover:bg-[#ddd] transition-colors"
-                    >
-                      Book
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {!loading && visible.length < filtered.length && (
-            <div className="mt-4 text-center">
-              <button
-                className="px-4 py-2 bg-white text-black rounded-lg hover:bg-[#ddd]"
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Load more
-              </button>
-            </div>
-          )}
-        </GlassCard>
-
-        {/* Booking Modal */}
-        <AnimatePresence>
-          {bookingFlight && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-              onClick={() => setBookingFlight(null)}
-            >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                onClick={(e) => e.stopPropagation()}
-                className="bg-[#0a0a0a] border border-[#333] rounded-2xl p-8 max-w-md w-full shadow-2xl"
-              >
-                <div className="flex justify-between items-start mb-6">
-                  <div>
-                    <h2 className="text-lg font-bold text-white">Book Capacity</h2>
-                    <p className="text-xs text-[#666]">{bookingFlight.flight_number}</p>
-                  </div>
-                  <button onClick={() => setBookingFlight(null)} className="text-[#444] hover:text-white">
-                    <X size={20} />
-                  </button>
-                </div>
-
-                <div className="space-y-4 mb-6">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-[#666]">Route</span>
-                    <span className="text-white">
-                      {bookingFlight.origin} → {bookingFlight.destination}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-[#666]">Airline</span>
-                    <span className="text-white">{bookingFlight.airline_id}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-[#666]">Available</span>
-                    <span className="text-emerald-400">{bookingFlight.available_kg} kg</span>
-                  </div>
-                  <div>
-                    <label className="text-xs text-[#666] uppercase tracking-wider block mb-2">Amount (kg)</label>
-                    <input
-                      type="number"
-                      value={bookingAmount}
-                      onChange={(e) => setBookingAmount(Number(e.target.value))}
-                      max={bookingFlight.available_kg}
-                      className="w-full bg-[#111] border border-[#222] rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-white/50"
-                    />
-                  </div>
-                </div>
-
-                {bookingStatus && (
-                  <div
-                    className={`text-xs mb-4 p-2 rounded-lg ${
-                      bookingStatus.includes("confirmed") ? "bg-emerald-500/10 text-emerald-400" : "bg-[#111] text-[#888]"
-                    }`}
-                  >
-                    {bookingStatus}
-                  </div>
-                )}
-
-                <button
-                  onClick={handleBook}
-                  disabled={bookingAmount <= 0 || bookingAmount > bookingFlight.available_kg}
-                  className="w-full py-3 bg-white text-black font-semibold rounded-lg hover:bg-[#ddd] transition-colors disabled:opacity-50"
-                >
-                  Confirm Booking
-                </button>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
-  );
-};
-
-const BookingDetailPage = ({ id, onBack, showToast }: { id: string; onBack: () => void; showToast: (m: string, t?: any) => void }) => {
-  const [booking, setBooking] = useState<Booking | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      setError("");
-      try {
-        // For non-Air modes we create mocked bookings client-side.
-        if (id.startsWith("mock-bkg-")) {
-          setBooking({
-            id,
-            flight_id: "N/A",
-            airline_id: "MOCK",
-            amount_kg: 0,
-            status: "CONFIRMED",
-            idempotency_key: "mock",
-            created_at: new Date().toISOString(),
-          });
-          return;
-        }
-        const res = await fetch(`${base}/bookings/${encodeURIComponent(id)}`);
-        if (!res.ok) throw new Error(`Booking not found (${res.status})`);
-        const json = await res.json();
-        setBooking(json);
-      } catch (e: any) {
-        setError(e.message || "Failed to load booking");
-        showToast(e.message || "Failed to load booking", "error");
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [id]);
-
-  const steps = mapBookingToTimeline({ status: booking?.status, created_at: booking?.created_at, mode: "Air" });
-
-  return (
-    <div className="flex-1 p-6 z-10 relative overflow-y-auto">
-      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <div className="bg-[#0a0a0a]/90 backdrop-blur-sm border border-[#1f1f1f] rounded-2xl p-6 shadow-xl shadow-black/40">
-            <div className="flex justify-between items-start">
-              <div>
-                <h2 className="text-lg font-bold text-white">Shipment Detail</h2>
-                <p className="text-xs text-[#666]">Booking ID: {id}</p>
-              </div>
-              <button className="px-3 py-2 bg-[#111] border border-[#222] rounded-lg text-xs text-white hover:border-white/30" onClick={onBack}>
-                Back
-              </button>
-            </div>
-            {loading && <div className="mt-4"><Spinner /></div>}
-            {error && <div className="mt-4 text-red-300 text-xs">{error}</div>}
-            {booking && (
-              <div className="mt-6 grid grid-cols-2 gap-4 text-sm">
-                <div className="p-4 rounded-xl bg-[#111] border border-[#222]">
-                  <div className="text-[10px] text-[#666] uppercase">Status</div>
-                  <div className="text-white font-semibold">{booking.status}</div>
-                </div>
-                <div className="p-4 rounded-xl bg-[#111] border border-[#222]">
-                  <div className="text-[10px] text-[#666] uppercase">Amount</div>
-                  <div className="text-white font-semibold">{booking.amount_kg} kg</div>
-                </div>
-                <div className="p-4 rounded-xl bg-[#111] border border-[#222]">
-                  <div className="text-[10px] text-[#666] uppercase">Airline</div>
-                  <div className="text-white font-semibold">{booking.airline_id}</div>
-                </div>
-                <div className="p-4 rounded-xl bg-[#111] border border-[#222]">
-                  <div className="text-[10px] text-[#666] uppercase">Created</div>
-                  <div className="text-white font-semibold">{booking.created_at ? new Date(booking.created_at).toLocaleString() : "—"}</div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="lg:col-span-1">
-          <ShipmentTimeline steps={steps} />
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const AdminPortalPage = () => (
-  <div className="flex-1 p-6 z-10 relative overflow-y-auto">
-    <div className="max-w-4xl mx-auto">
-      <div className="bg-[#0a0a0a]/90 backdrop-blur-sm border border-[#1f1f1f] rounded-2xl p-8 shadow-xl shadow-black/40">
-        <h2 className="text-lg font-bold text-white mb-2">Admin Portal</h2>
-        <p className="text-sm text-[#666]">UI-only placeholder for admin operations (RBAC-gated). Backend remains unchanged.</p>
-      </div>
-    </div>
-  </div>
-);
-
-const SystemStatusPage = () => (
-  <div className="flex-1 p-6 z-10 relative overflow-y-auto">
-    <div className="max-w-4xl mx-auto">
-      <div className="bg-[#0a0a0a]/90 backdrop-blur-sm border border-[#1f1f1f] rounded-2xl p-8 shadow-xl shadow-black/40">
-        <h2 className="text-lg font-bold text-white mb-2">System Status</h2>
-        <p className="text-sm text-[#666]">Service health & degraded mode guidance. (UI-only)</p>
-      </div>
-    </div>
-  </div>
-);
-
-// --- BOOKINGS PAGE ---
-const BookingsPage = ({
-  bookings,
-  onRefresh,
-  onLoadMore,
-  hasMore,
-  loading
-}: {
-  bookings: Booking[];
-  onRefresh: () => void;
-  onLoadMore: () => void;
-  hasMore: boolean;
-  loading: boolean;
-}) => (
-  <div className="flex-1 p-6 z-10 relative overflow-y-auto">
-    <div className="max-w-4xl mx-auto">
-      <GlassCard>
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-lg font-bold text-white">My Bookings</h2>
-          <div className="flex gap-2">
-            <button className="px-3 py-2 bg-[#111] border border-[#222] rounded-lg text-xs text-white hover:border-white/30 flex items-center gap-1" onClick={onRefresh}>
-              <RefreshCw size={14} /> Refresh
-            </button>
-          </div>
-        </div>
-        {loading && <Spinner />}
-        {bookings.length === 0 && !loading ? (
-          <p className="text-[#666] text-sm">No bookings yet. Search and book capacity.</p>
+      {/* Recent Bookings */}
+      <div className="bg-white border border-gray-200 rounded-2xl p-8 shadow-sm">
+        <h2 className="text-xl font-bold text-[#1A1A1A] mb-6">Recent Bookings</h2>
+        {bookings.length === 0 ? (
+          <div className="text-center py-12 text-gray-400">No bookings yet</div>
         ) : (
           <div className="space-y-3">
-            {bookings.map((b) => (
-              <div key={b.id} className="flex items-center justify-between p-4 bg-[#111] border border-[#222] rounded-xl">
+            {bookings.slice(0, 5).map((booking) => (
+              <div
+                key={booking.id}
+                onClick={() => navigateHash(`/bookings/${booking.id}`)}
+                className="flex items-center justify-between p-4 rounded-xl hover:bg-gray-50 cursor-pointer transition-colors border border-transparent hover:border-gray-100"
+              >
                 <div className="flex items-center gap-4">
-                  <div
-                    className={`p-2 rounded-lg ${b.status === "CONFIRMED" ? "bg-emerald-500/20" : "bg-amber-500/20"}`}
-                  >
-                    {b.status === "CONFIRMED" ? (
-                      <CheckCircle2 size={20} className="text-emerald-400" />
-                    ) : (
-                      <Clock size={20} className="text-amber-400" />
-                    )}
+                  <div className="p-2 rounded-lg bg-gray-100">
+                    <Plane size={18} className="text-[#1A1A1A]" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-semibold text-white">Booking {b.id.slice(0, 8)}...</h4>
-                    <p className="text-xs text-[#666]">Airline: {b.airline_id}</p>
-                    {b.created_at && <p className="text-[10px] text-[#555]">{new Date(b.created_at).toLocaleString()}</p>}
-                    <p className="text-[10px] text-[#555]">Idempotency: {b.idempotency_key}</p>
+                    <div className="text-sm font-semibold text-[#1A1A1A]">{booking.airline_id}</div>
+                    <div className="text-xs text-gray-500">{booking.amount_kg} kg</div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-lg font-bold text-white">{b.amount_kg} kg</p>
-                  <p className={`text-xs ${b.status === "CONFIRMED" ? "text-emerald-400" : "text-amber-400"}`}>{b.status}</p>
+                <div className="flex items-center gap-4">
+                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                    booking.status === "CONFIRMED"
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
+                      : "bg-amber-50 text-amber-700 border border-amber-100"
+                  }`}>
+                    {booking.status}
+                  </span>
+                  <ArrowRight size={16} className="text-gray-400" />
                 </div>
               </div>
             ))}
           </div>
         )}
-        {hasMore && (
-          <div className="mt-4 text-center">
-            <button className="px-4 py-2 bg-white text-black rounded-lg hover:bg-[#ddd]" onClick={onLoadMore}>
-              Load more
-            </button>
-          </div>
-        )}
-      </GlassCard>
-    </div>
-  </div>
-);
-
-// --- DASHBOARD ---
-const StatBox = ({ icon, label, value }: { icon: any; label: string; value: string }) => (
-  <div className="flex flex-col gap-1 p-3 rounded-lg bg-[#111] border border-[#1f1f1f] hover:border-[#333] transition-colors group cursor-default">
-    <div className="text-[#666] group-hover:text-white transition-colors mb-1">{icon}</div>
-    <span className="text-lg font-bold tracking-tight text-white">{value}</span>
-    <span className="text-[10px] text-[#555] uppercase tracking-wider">{label}</span>
-  </div>
-);
-
-const Dashboard = ({ bookings, user }: { bookings: Booking[]; user: User }) => {
-  const confirmedCount = bookings.filter((b) => b.status === "CONFIRMED").length;
-  const totalKg = bookings.reduce((sum, b) => sum + b.amount_kg, 0);
-
-  return (
-    <div className="flex-1 grid grid-cols-12 gap-6 h-full pb-6 relative z-10 px-6">
-      {/* Left Column */}
-      <div className="col-span-3 flex flex-col gap-6 h-full">
-        <GlassCard className="flex flex-col gap-6" delay={0.1}>
-          <div className="flex justify-between items-center">
-            <h3 className="text-sm font-medium text-white">Operations</h3>
-            <MoreHorizontal className="w-4 h-4 text-[#444] cursor-pointer hover:text-white" />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <StatBox icon={<Package size={14} />} label="Bookings" value={String(bookings.length)} />
-            <StatBox icon={<CheckCircle2 size={14} />} label="Confirmed" value={String(confirmedCount)} />
-            <StatBox icon={<Zap size={14} />} label="Total KG" value={String(totalKg)} />
-            <StatBox icon={<Plane size={14} />} label="Airlines" value="3" />
-          </div>
-        </GlassCard>
-
-        <GlassCard className="flex-1 overflow-hidden flex flex-col" delay={0.2}>
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-sm font-medium text-white">Recent Bookings</h3>
-          </div>
-          <div className="flex-1 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
-            {bookings.length === 0 ? (
-              <p className="text-[#444] text-xs text-center py-8">No bookings yet</p>
-            ) : (
-              bookings.slice(0, 5).map((b) => (
-                <div key={b.id} className="flex items-center gap-3 p-2.5 rounded-lg bg-[#111] border border-transparent hover:border-[#222]">
-                  <div className={`w-1.5 h-1.5 rounded-full ${b.status === "CONFIRMED" ? "bg-emerald-400" : "bg-amber-400"}`} />
-                  <div className="flex-1">
-                    <h4 className="text-xs font-semibold text-white">{b.id.slice(0, 8)}...</h4>
-                    <p className="text-[10px] text-[#555]">{b.amount_kg} kg</p>
-                  </div>
-                  <span className="text-[9px] text-[#555]">{b.status}</span>
-                </div>
-              ))
-            )}
-          </div>
-        </GlassCard>
-      </div>
-
-      {/* Center Column */}
-      <div className="col-span-6 flex flex-col items-center justify-center relative pointer-events-none">
-        <div className="pointer-events-auto">
-          <GlassCard className="w-96 !bg-[#050505]/80 !backdrop-blur-xl !border-[#333] !shadow-2xl">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]" />
-              <span className="text-[10px] font-medium text-[#666] uppercase tracking-wide">System Online</span>
-            </div>
-            <h2 className="text-lg font-semibold tracking-tight mb-2">Welcome, {user.email.split("@")[0]}</h2>
-            <p className="text-sm text-[#666] mb-4">Air cargo capacity booking platform</p>
-            <div className="flex gap-4 items-center">
-              <div className="flex-1 h-20 flex items-center justify-center relative bg-[#111] rounded-lg border border-[#222]">
-                <Plane className="text-white transform -rotate-45 opacity-80" size={32} strokeWidth={1} />
-              </div>
-            </div>
-          </GlassCard>
-        </div>
-      </div>
-
-      {/* Right Column */}
-      <div className="col-span-3 flex flex-col gap-6">
-        <GlassCard delay={0.3}>
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-sm font-medium text-white">Status</h3>
-            <span className="text-[10px] text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full bg-emerald-500/10">Live</span>
-          </div>
-          <div className="space-y-4">
-            <div className="flex justify-between text-xs">
-              <span className="text-[#666]">API Gateway</span>
-              <span className="text-emerald-400">Connected</span>
-            </div>
-            <div className="flex justify-between text-xs">
-              <span className="text-[#666]">Auth Service</span>
-              <span className="text-emerald-400">Online</span>
-            </div>
-            <div className="flex justify-between text-xs">
-              <span className="text-[#666]">Booking Service</span>
-              <span className="text-emerald-400">Online</span>
-            </div>
-            <div className="flex justify-between text-xs">
-              <span className="text-[#666]">Connectors</span>
-              <span className="text-emerald-400">3 Active</span>
-            </div>
-          </div>
-        </GlassCard>
-
-        <GlassCard className="flex-1" delay={0.4}>
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-sm font-medium text-white">Quick Stats</h3>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="font-medium text-[#888]">Capacity Used</span>
-                <span className="font-mono text-white">{Math.min(100, Math.round((totalKg / 50000) * 100))}%</span>
-              </div>
-              <div className="w-full h-[2px] bg-[#1a1a1a] rounded-full overflow-hidden">
-                <div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, Math.round((totalKg / 50000) * 100))}%` }} />
-              </div>
-            </div>
-            <div>
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="font-medium text-[#888]">Success Rate</span>
-                <span className="font-mono text-white">{bookings.length > 0 ? Math.round((confirmedCount / bookings.length) * 100) : 0}%</span>
-              </div>
-              <div className="w-full h-[2px] bg-[#1a1a1a] rounded-full overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-emerald-400"
-                  style={{ width: `${bookings.length > 0 ? Math.round((confirmedCount / bookings.length) * 100) : 0}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        </GlassCard>
-
-        {/* Freight Index (Freightos-style) */}
-        <FreightIndexWidget />
       </div>
     </div>
-  );
-};
-
-// --- PLACEHOLDER PAGES ---
-const PlaceholderPage = ({ title, icon: Icon, description }: { title: string; icon: any; description: string }) => (
-  <div className="flex-1 flex flex-col items-center justify-center z-10 relative pointer-events-none">
-    <GlassCard className="pointer-events-auto p-12 flex flex-col items-center gap-4 text-center max-w-md">
-      <div className="w-16 h-16 rounded-full bg-[#111] border border-[#222] flex items-center justify-center mb-2">
-        <Icon size={32} className="text-white" />
-      </div>
-      <h2 className="text-2xl font-bold text-white">{title}</h2>
-      <p className="text-[#666]">{description}</p>
-    </GlassCard>
-  </div>
+  </PageTransition>
 );
 
-// --- APP ROOT ---
-const HealthPanel = () => {
-  const [statuses, setStatuses] = useState<Record<string, string>>({});
-  const services = ["gateway", "auth", "booking", "aggregator", "ledger"];
-  const fetchHealth = useCallback(async () => {
-    const next: Record<string, string> = {};
-    await Promise.all(
-      services.map(async (svc) => {
-        try {
-          const res = await fetch(`${base}/health/${svc}`);
-          const json = await res.json();
-          next[svc] = json.status || (res.ok ? "ok" : "degraded");
-        } catch {
-          next[svc] = "down";
-        }
-      })
-    );
-    setStatuses(next);
-  }, []);
-
-  useEffect(() => {
-    fetchHealth();
-    const t = setInterval(fetchHealth, 30000);
-    return () => clearInterval(t);
-  }, [fetchHealth]);
-
-  const badge = (s: string) =>
-    `px-2 py-1 rounded-full text-[10px] uppercase ${
-      s === "ok" ? "bg-emerald-500/20 text-emerald-300" : s === "degraded" ? "bg-amber-500/20 text-amber-200" : "bg-red-500/20 text-red-200"
-    }`;
-
-  return (
-    <GlassCard className="mt-4">
-      <div className="flex justify-between items-center mb-3">
-        <h4 className="text-sm font-medium text-white">Health</h4>
-        <span className="text-[10px] text-[#666]">{base}</span>
+// --- ANALYTICS PAGE (Placeholder) ---
+const AnalyticsPage: React.FC = () => (
+  <PageTransition className="min-h-screen pt-24 pb-12 px-6 bg-white text-[#1A1A1A]">
+    <div className="max-w-7xl mx-auto space-y-10">
+      <div>
+        <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#1A1A1A] mb-3">Analytics</h1>
+        <p className="text-lg text-gray-500">Operational performance, pricing trends, and shipment health.</p>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        {services.map((s) => (
-          <div key={s} className="flex items-center justify-between text-xs text-white">
-            <span className="text-[#aaa]">{s}</span>
-            <span className={badge(statuses[s] || "down")}>{statuses[s] || "down"}</span>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {[
+          { label: "On-time performance", value: "97.4%", delta: "+1.1%" },
+          { label: "Avg. rate (kg)", value: "$1.42", delta: "-0.3%" },
+          { label: "Carbon intensity", value: "0.41 kg CO₂e/kg", delta: "-2.5%" },
+        ].map((kpi, idx) => (
+          <div key={idx} className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm hover:shadow-lg hover:shadow-gray-100 transition-all">
+            <div className="text-sm text-gray-500 font-medium mb-2">{kpi.label}</div>
+            <div className="text-2xl font-bold text-[#1A1A1A]">{kpi.value}</div>
+            <div className={`text-xs font-semibold mt-2 ${kpi.delta.startsWith('-') ? 'text-red-600' : 'text-emerald-600'}`}>{kpi.delta} vs last 30d</div>
           </div>
         ))}
       </div>
-    </GlassCard>
+
+      {/* Freight Index Widget */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+        <div className="lg:col-span-2 bg-white border border-gray-200 rounded-2xl p-8 shadow-sm">
+          <h2 className="text-xl font-bold text-[#1A1A1A] mb-4">Top Lanes</h2>
+          <div className="space-y-3">
+            {[
+              { lane: "DEL → LHR", rate: "$1.38/kg", transit: "3.2d", change: "+2.1%" },
+              { lane: "SIN → JFK", rate: "$2.04/kg", transit: "4.8d", change: "-0.4%" },
+              { lane: "HKG → FRA", rate: "$1.55/kg", transit: "3.9d", change: "+1.3%" },
+            ].map((lane, i) => (
+              <div key={i} className="flex items-center justify-between p-4 border border-gray-100 rounded-xl bg-gray-50 hover:bg-white transition-colors">
+                <div>
+                  <div className="text-sm font-semibold text-[#1A1A1A]">{lane.lane}</div>
+                  <div className="text-xs text-gray-500">Transit {lane.transit}</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-lg font-bold text-[#1A1A1A]">{lane.rate}</div>
+                  <div className={`text-xs font-semibold ${lane.change.startsWith('-') ? 'text-red-600' : 'text-emerald-600'}`}>{lane.change}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <FreightIndexWidget />
+      </div>
+    </div>
+  </PageTransition>
+);
+
+// --- SEARCH CAPACITY INLINE (LIGHT THEME) ---
+const SearchCapacityInline: React.FC<{
+  onBook: (flight: Flight, amount: number) => void;
+  showToast: (msg: string, type?: Toast["type"]) => void;
+}> = ({ onBook, showToast }) => {
+  const [origin, setOrigin] = useState("BLR");
+  const [destination, setDestination] = useState("LHR");
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [bookingFlight, setBookingFlight] = useState<Flight | null>(null);
+  const [bookingAmount, setBookingAmount] = useState(500);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const search = async () => {
+    setLoading(true);
+    setMessage(null);
+    try {
+      const res = await fetch(`${base}/search?origin=${origin}&destination=${destination}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          setFlights(data);
+        } else {
+          // fallback mock data if empty
+          const mock: Flight[] = [
+            {
+              flight_id: "MOCK-001",
+              airline_id: "ALPHA",
+              flight_number: "AS 101",
+              origin,
+              destination,
+              departure_time: new Date().toISOString(),
+              available_kg: 1200,
+            },
+            {
+              flight_id: "MOCK-002",
+              airline_id: "BRAVO",
+              flight_number: "BR 202",
+              origin,
+              destination,
+              departure_time: new Date(Date.now() + 6 * 3600 * 1000).toISOString(),
+              available_kg: 850,
+            },
+          ];
+          setFlights(mock);
+          setMessage("No live results. Showing sample availability instead.");
+        }
+      } else {
+        setMessage("Search failed. Showing sample availability.");
+        setFlights([
+          {
+            flight_id: "MOCK-003",
+            airline_id: "CHARLIE",
+            flight_number: "CH 303",
+            origin,
+            destination,
+            departure_time: new Date().toISOString(),
+            available_kg: 640,
+          },
+        ]);
+      }
+    } catch (err) {
+      setMessage("Network issue. Showing sample availability.");
+      setFlights([
+        {
+          flight_id: "MOCK-004",
+          airline_id: "ALPHA",
+          flight_number: "AS 404",
+          origin,
+          destination,
+          departure_time: new Date().toISOString(),
+          available_kg: 500,
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div>
+      {/* Search Form */}
+      <div className="bg-white border border-gray-200 rounded-2xl p-8 mb-8 shadow-sm">
+        <div className="flex flex-wrap gap-4 items-end">
+          <div className="flex-1 min-w-[120px]">
+            <label className="block text-sm font-medium text-gray-700 mb-2">Origin</label>
+            <input
+              type="text"
+              value={origin}
+              onChange={(e) => setOrigin(e.target.value.toUpperCase())}
+              className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-[#1A1A1A] focus:outline-none focus:border-[#1A1A1A] focus:ring-1 focus:ring-[#1A1A1A] transition-colors"
+              maxLength={3}
+            />
+          </div>
+          <div className="flex-1 min-w-[120px]">
+            <label className="block text-sm font-medium text-gray-700 mb-2">Destination</label>
+            <input
+              type="text"
+              value={destination}
+              onChange={(e) => setDestination(e.target.value.toUpperCase())}
+              className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-[#1A1A1A] focus:outline-none focus:border-[#1A1A1A] focus:ring-1 focus:ring-[#1A1A1A] transition-colors"
+              maxLength={3}
+            />
+          </div>
+          <button
+            onClick={search}
+            disabled={loading}
+            className="px-8 py-3 bg-[#1A1A1A] text-white font-medium rounded-xl hover:bg-black disabled:opacity-50 transition-colors flex items-center gap-2 shadow-lg shadow-gray-200"
+          >
+            <Search size={18} />
+            {loading ? "Searching..." : "Search"}
+          </button>
+        </div>
+      </div>
+
+      {/* Results */}
+      {flights.length > 0 && (
+        <div className="space-y-4">
+          {flights.map((flight) => (
+            <div
+              key={flight.flight_id}
+              className="bg-white border border-gray-200 rounded-2xl p-6 hover:shadow-lg hover:shadow-gray-100 transition-all duration-300"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-6">
+                  <div className="p-3 rounded-xl bg-blue-50">
+                    <Plane size={24} className="text-blue-600" />
+                  </div>
+                  <div>
+                    <div className="text-lg font-bold text-[#1A1A1A]">{flight.airline_id} {flight.flight_number}</div>
+                    <div className="text-sm text-gray-500 font-medium">
+                      {flight.origin} → {flight.destination}
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-lg font-bold text-[#1A1A1A]">{flight.available_kg} kg</div>
+                  <div className="text-sm text-emerald-600 font-medium bg-emerald-50 px-2 py-0.5 rounded-full inline-block">available</div>
+                </div>
+                <button
+                  onClick={() => setBookingFlight(flight)}
+                  className="px-6 py-2.5 bg-blue-600 text-white font-medium rounded-xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-100"
+                >
+                  Book
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {message && <div className="mt-4 text-sm text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">{message}</div>}
+
+      {/* Booking Modal */}
+      <AnimatePresence>
+        {bookingFlight && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm p-4"
+            onClick={() => setBookingFlight(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.95 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md bg-white border border-gray-100 rounded-2xl p-8 shadow-2xl"
+            >
+              <h2 className="text-xl font-bold text-[#1A1A1A] mb-6">Confirm Booking</h2>
+              <div className="mb-4 bg-gray-50 p-4 rounded-xl">
+                <div className="text-sm text-gray-500 mb-1">Flight</div>
+                <div className="font-semibold text-[#1A1A1A]">{bookingFlight.airline_id} {bookingFlight.flight_number}</div>
+              </div>
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Amount (kg)</label>
+                <input
+                  type="number"
+                  value={bookingAmount}
+                  onChange={(e) => setBookingAmount(Number(e.target.value))}
+                  max={bookingFlight.available_kg}
+                  className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-[#1A1A1A] focus:outline-none focus:border-[#1A1A1A] focus:ring-1 focus:ring-[#1A1A1A] transition-colors"
+                />
+              </div>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setBookingFlight(null)}
+                  className="flex-1 py-3 bg-gray-100 text-gray-700 font-medium rounded-xl hover:bg-gray-200 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    onBook(bookingFlight, bookingAmount);
+                    setBookingFlight(null);
+                  }}
+                  className="flex-1 py-3 bg-[#1A1A1A] text-white font-medium rounded-xl hover:bg-black transition-colors shadow-lg"
+                >
+                  Confirm
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 };
 
-export default function App() {
-  const { showToast } = useToast();
-  const [user, setUser] = useState<User | null>(null);
-  const [route, setRoute] = useState<Route>(() => parseHash());
-  const [activeTab, setActiveTab] = useState<string>(() => parseHash().name);
-  const [viewMode, setViewMode] = useState("overview");
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loginError, setLoginError] = useState("");
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [bookingsLoading, setBookingsLoading] = useState(false);
-  const [bookingPage, setBookingPage] = useState(1);
-  const pageSize = 25;
+// --- BOOKING DETAIL PAGE (LIGHT THEME) ---
+const BookingDetailPage: React.FC<{ id: string; showToast: (msg: string, type?: Toast["type"]) => void }> = ({ id, showToast }) => {
+  const [booking, setBooking] = useState<Booking | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const stored = sessionStorage.getItem("cargoshare:user");
-    if (stored) {
+    const load = async () => {
+      setLoading(true);
       try {
-        const parsed = JSON.parse(stored);
-        if (parsed?.token) setUser(parsed);
+        const res = await fetch(`${base}/bookings/${id}`);
+        if (res.ok) {
+          setBooking(await res.json());
+        } else {
+          showToast("Booking not found", "error");
+        }
+      } catch (err) {
+        showToast("Failed to load booking", "error");
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <PageTransition className="min-h-screen pt-24 pb-12 px-6 flex items-center justify-center bg-white">
+        <div className="w-8 h-8 border-2 border-[#1A1A1A]/30 border-t-[#1A1A1A] rounded-full animate-spin" />
+      </PageTransition>
+    );
+  }
+
+  if (!booking) {
+    return (
+      <PageTransition className="min-h-screen pt-24 pb-12 px-6 bg-white">
+        <div className="max-w-4xl mx-auto text-center">
+          <AlertCircle size={48} className="text-red-500 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-[#1A1A1A] mb-2">Booking Not Found</h1>
+          <button onClick={() => navigateHash("/bookings")} className="text-blue-600 hover:underline">
+            Back to bookings
+          </button>
+        </div>
+      </PageTransition>
+    );
+  }
+
+  const timeline = mapBookingToTimeline({ status: booking.status, created_at: booking.created_at });
+
+  return (
+    <PageTransition className="min-h-screen pt-24 pb-12 px-6 bg-white text-[#1A1A1A]">
+      <div className="max-w-4xl mx-auto">
+        <button onClick={() => navigateHash("/bookings")} className="flex items-center gap-2 text-gray-500 hover:text-[#1A1A1A] mb-8 transition-colors">
+          <ArrowRight size={16} className="rotate-180" />
+          Back to bookings
+        </button>
+
+        <div className="bg-white border border-gray-200 rounded-2xl p-8 mb-8 shadow-sm">
+          <div className="flex items-start justify-between mb-6">
+            <div>
+              <h1 className="text-2xl font-bold text-[#1A1A1A] mb-2">Booking #{booking.id.slice(0, 8)}</h1>
+              <p className="text-gray-500">{booking.airline_id} • {booking.amount_kg} kg</p>
+            </div>
+            <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+              booking.status === "CONFIRMED"
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
+                : "bg-amber-50 text-amber-700 border border-amber-100"
+            }`}>
+              {booking.status}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <div className="text-xs text-gray-500 mb-1">Flight ID</div>
+              <div className="text-sm font-mono text-[#1A1A1A] bg-gray-50 px-2 py-1 rounded">{booking.flight_id.slice(0, 8)}...</div>
+            </div>
+            <div>
+              <div className="text-xs text-gray-500 mb-1">Airline</div>
+              <div className="text-sm font-semibold text-[#1A1A1A]">{booking.airline_id}</div>
+            </div>
+            <div>
+              <div className="text-xs text-gray-500 mb-1">Weight</div>
+              <div className="text-sm font-semibold text-[#1A1A1A]">{booking.amount_kg} kg</div>
+            </div>
+            <div>
+              <div className="text-xs text-gray-500 mb-1">Created</div>
+              <div className="text-sm font-semibold text-[#1A1A1A]">{booking.created_at ? new Date(booking.created_at).toLocaleDateString() : "N/A"}</div>
+            </div>
+          </div>
+        </div>
+
+        <ShipmentTimeline steps={timeline} />
+      </div>
+    </PageTransition>
+  );
+};
+
+// --- MAIN APP ---
+export default function App() {
+  const [route, setRoute] = useState<Route>(parseHash());
+  const [user, setUser] = useState<User | null>(null);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [loginError, setLoginError] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+  const { showToast } = useToast();
+
+  // Hash change listener
+  useEffect(() => {
+    const onHashChange = () => setRoute(parseHash());
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  // Persistent auth
+  useEffect(() => {
+    const saved = sessionStorage.getItem("skysync_user");
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (!parsed.role) {
+          parsed.role = inferRoleFromEmail(parsed.email || "");
+        }
+        setUser(parsed);
+        // If logged in and on landing, go to dashboard
+        if (route.name === "landing") navigateHash("/dashboard");
       } catch {}
     }
   }, []);
 
   useEffect(() => {
-    const onHash = () => {
-      const r = parseHash();
-      setRoute(r);
-      setActiveTab(r.name);
-    };
-    window.addEventListener("hashchange", onHash);
-    onHash();
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+    if (user) {
+      sessionStorage.setItem("skysync_user", JSON.stringify(user));
+    } else {
+      sessionStorage.removeItem("skysync_user");
+    }
+  }, [user]);
 
-  const handleLogin = async (email: string, password: string) => {
-    setLoginLoading(true);
+  // Load bookings
+  useEffect(() => {
+    if (!user) return;
+    const loadBookings = async () => {
+      try {
+        const res = await fetch(`${base}/bookings?limit=25&offset=0`);
+        if (res.ok) {
+          const data = await res.json();
+          setBookings(Array.isArray(data) ? data : []);
+        }
+      } catch {}
+    };
+    loadBookings();
+    const interval = setInterval(loadBookings, 30000);
+    return () => clearInterval(interval);
+  }, [user]);
+
+  const handleLogin = async (email: string, password: string, role?: UserRole) => {
     setLoginError("");
+    setLoginLoading(true);
     try {
       const res = await fetch(`${base}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const json = await res.json();
-      if (json.token) {
-        const u = { email, token: json.token };
-        setUser(u);
-        sessionStorage.setItem("cargoshare:user", JSON.stringify(u));
-        setActiveTab("dashboard");
-        showToast("Logged in", "success");
+      const data = await res.json();
+      if (res.ok && data.token) {
+        // Use explicitly selected role, or infer from email as fallback
+        const userRole = role || inferRoleFromEmail(email);
+        setUser({ email, token: data.token, role: userRole });
+        setLoginModalOpen(false);
+        showToast(`Signed in as ${userRole}`, "success");
+        navigateHash("/dashboard");
       } else {
-        setLoginError(json.error || "Login failed");
-        showToast(json.error || "Login failed", "error");
+        setLoginError(data.error || "Login failed");
       }
     } catch (err: any) {
-      setLoginError(err.message || "Network error");
-      showToast(err.message || "Network error", "error");
+      setLoginError("Network error");
     } finally {
       setLoginLoading(false);
     }
@@ -1249,158 +1038,176 @@ export default function App() {
 
   const handleLogout = () => {
     setUser(null);
-    setBookings([]);
-    sessionStorage.removeItem("cargoshare:user");
-    setActiveTab("dashboard");
+    showToast("Signed out", "info");
+    navigateHash("/");
   };
-
-  const fetchBookings = async (page = 1) => {
-    setBookingsLoading(true);
-    try {
-      const res = await fetch(`${base}/bookings?limit=${pageSize}&offset=${(page - 1) * pageSize}`);
-      const json = await res.json();
-      if (Array.isArray(json)) {
-        if (page === 1) setBookings(json);
-        else setBookings((prev) => [...prev, ...json]);
-      }
-    } catch (err: any) {
-      showToast(err.message || "Failed to load bookings", "error");
-    } finally {
-      setBookingsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (user) {
-      fetchBookings(1);
-      setBookingPage(1);
-    }
-  }, [user]);
 
   const handleBook = async (flight: Flight, amount: number) => {
-    const idempKey = generateIdempotencyKey();
-    const res = await fetch(`${base}/bookings`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": idempKey,
-        ...(user ? { Authorization: `Bearer ${user.token}` } : {}),
-      },
-      body: JSON.stringify({
-        flight_id: flight.flight_id,
-        airline_id: flight.airline_id,
-        amount_kg: amount,
-      }),
-    });
-    const json = await res.json();
-    if (json.error) {
-      throw new Error(json.error);
+    if (!user) {
+      showToast("Please sign in to book", "error");
+      setLoginModalOpen(true);
+      return;
     }
-    setBookings((prev) => [json, ...prev]);
+    try {
+      const idkKey = generateIdempotencyKey();
+      const res = await fetch(`${base}/bookings`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idkKey,
+          Authorization: `Bearer ${user.token}`,
+        },
+        body: JSON.stringify({
+          flight_id: flight.flight_id,
+          airline_id: flight.airline_id,
+          amount_kg: amount,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast("Booking confirmed!", "success");
+        setBookings((b) => [data, ...b]);
+        navigateHash(`/bookings/${data.id}`);
+      } else {
+        showToast(data.error || "Booking failed", "error");
+      }
+    } catch (err: any) {
+      showToast("Network error", "error");
+    }
   };
 
-  const hasMoreBookings = bookings.length >= bookingPage * pageSize;
+  // If not logged in, always show landing page unless strictly on public route?
+  // Actually, standard SaaS pattern: '/' is Landing. '/app' is App.
+  // Here we use hash routing. '' or '#/' -> Landing.
+  // Other routes -> If !user, redirect to Landing or show login modal.
+  
+  if (!user && route.name === "landing") {
+    return <LandingPage onLogin={handleLogin} loginError={loginError} loginLoading={loginLoading} />;
+  }
 
-  const loadMoreBookings = () => {
-    const next = bookingPage + 1;
-    setBookingPage(next);
-    fetchBookings(next);
-  };
+  // If trying to access protected route without user
+  if (!user && route.name !== "landing") {
+    // Show landing with login modal open? Or just landing.
+    // Let's default to Landing Page but maybe trigger login modal if deep linking?
+    // Simpler: Just show Landing Page.
+    return <LandingPage onLogin={handleLogin} loginError={loginError} loginLoading={loginLoading} />;
+  }
 
-  // If not logged in, show login page
-  if (!user) {
+  // RBAC: block if user's role cannot access this route
+  if (user && !canAccess(route, user.role)) {
     return (
-      <ErrorBoundary>
-        <ToastProvider>
-          <div className="flex w-full h-screen bg-[#050505] text-white overflow-hidden selection:bg-white selection:text-black font-sans">
-            <div className="absolute inset-0 z-0 pointer-events-none">
-              <Scene />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#050505] via-transparent to-[#050505] opacity-50" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-transparent to-transparent opacity-50" />
+      <div className="min-h-screen bg-white text-[#1A1A1A] font-sans selection:bg-black selection:text-white">
+        <Navigation user={user} onLogout={handleLogout} onOpenLogin={() => setLoginModalOpen(true)} />
+        <div className="relative z-10">
+          <PageTransition key="unauthorized" className="min-h-screen pt-24 pb-12 px-6 bg-white text-[#1A1A1A]">
+            <div className="max-w-4xl mx-auto text-center bg-amber-50 border border-amber-100 rounded-2xl p-10">
+              <h1 className="text-2xl font-bold text-amber-700 mb-3">Access Restricted</h1>
+              <p className="text-gray-600">Your role ({user.role}) does not have access to this page.</p>
+              <button
+                onClick={() => navigateHash("/dashboard")}
+                className="mt-6 px-6 py-2 bg-[#1A1A1A] text-white rounded-lg font-medium hover:bg-black"
+              >
+                Go to Dashboard
+              </button>
             </div>
-            <LoginPage onLogin={handleLogin} error={loginError} loading={loginLoading} />
-          </div>
-        </ToastProvider>
-      </ErrorBoundary>
+          </PageTransition>
+        </div>
+      </div>
     );
   }
 
   return (
-    <ErrorBoundary>
-      <ToastProvider>
-        <div className="flex w-full h-screen bg-[#050505] text-white overflow-hidden selection:bg-white selection:text-black font-sans">
-          <Sidebar
-            activeTab={activeTab}
-            setActiveTab={(t) => {
-              // map tab to routes
-              if (t === "dashboard") navigateHash("/dashboard");
-              else if (t === "capacity") navigateHash("/capacity");
-              else if (t === "bookings_search") navigateHash("/bookings/search");
-              else if (t === "admin") navigateHash("/admin");
-              else if (t === "status") navigateHash("/status");
-              else navigateHash("/dashboard");
-            }}
-            user={user}
-            onLogout={handleLogout}
-          />
+    <div className="min-h-screen bg-white text-[#1A1A1A] font-sans selection:bg-black selection:text-white">
+      {/* Navigation */}
+      <Navigation user={user!} onLogout={handleLogout} onOpenLogin={() => setLoginModalOpen(true)} />
 
-          <main className="flex-1 relative flex flex-col">
-            <div className="absolute inset-0 z-0 pointer-events-none">
-              <Scene />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#050505] via-transparent to-[#050505] opacity-50" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-transparent to-transparent opacity-50" />
-            </div>
-
-            <Header viewMode={viewMode} setViewMode={setViewMode} notificationsOpen={notificationsOpen} setNotificationsOpen={setNotificationsOpen} user={user} />
-
-            <div className="flex-1 relative overflow-hidden flex flex-col">
-              <AnimatePresence mode="wait">
-                {route.name === "dashboard" && (
-                  <motion.div key="dashboard" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex-1 flex flex-col">
-                    <Dashboard bookings={bookings} user={user} />
-                    <HealthPanel />
-                  </motion.div>
-                )}
-
-                {route.name === "capacity" && (
-                  <motion.div key="capacity" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex-1 flex flex-col">
-                    <SearchPage onBook={handleBook} showToast={showToast} />
-                  </motion.div>
-                )}
-
-                {route.name === "bookings_search" && (
-                  <motion.div key="bookings_search" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex-1 flex flex-col">
-                    <RateSearchBookingView onToast={showToast} onNavigate={(p) => navigateHash(p)} />
-                  </motion.div>
-                )}
-
-                {route.name === "booking_detail" && (
-                  <motion.div key={`booking_${route.id}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex-1 flex flex-col">
-                    <BookingDetailPage id={route.id} onBack={() => navigateHash("/bookings/search")} showToast={showToast} />
-                  </motion.div>
-                )}
-
-                {route.name === "admin" && (
-                  <motion.div key="admin" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex-1 flex flex-col">
-                    <AdminPortalPage />
-                  </motion.div>
-                )}
-
-                {route.name === "status" && (
-                  <motion.div key="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex-1 flex flex-col">
-                    <SystemStatusPage />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </main>
-        </div>
-      </ToastProvider>
-    </ErrorBoundary>
+      {/* Page Content */}
+      <div className="relative z-10">
+        <AnimatePresence mode="wait">
+          {route.name === "dashboard" && <DashboardPage key="dashboard" user={user!} bookings={bookings} />}
+          {route.name === "capacity" && (
+            <PageTransition key="capacity" className="min-h-screen pt-24">
+              <div className="max-w-7xl mx-auto px-6">
+                <div className="mb-8">
+                  <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#1A1A1A] mb-4">Search Capacity</h1>
+                  <p className="text-lg text-gray-500">Find available cargo space across our network</p>
+                </div>
+                <SearchCapacityInline onBook={handleBook} showToast={showToast} />
+              </div>
+            </PageTransition>
+          )}
+          {route.name === "bookings" && (
+            <PageTransition key="bookings" className="min-h-screen pt-24">
+              <div className="max-w-7xl mx-auto px-6">
+                <RateSearchBookingView onToast={showToast} onNavigate={navigateHash} />
+              </div>
+            </PageTransition>
+          )}
+          {route.name === "booking_detail" && <BookingDetailPage key={`booking-${route.id}`} id={route.id} showToast={showToast} />}
+          {route.name === "tracking" && (
+            <PageTransition key="tracking" className="min-h-screen pt-24">
+              <div className="max-w-7xl mx-auto px-6">
+                <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#1A1A1A] mb-4">Shipment Tracking</h1>
+                <p className="text-lg text-gray-500 mb-8">Track your shipments in real-time</p>
+                <div className="bg-white border border-gray-200 rounded-2xl p-12 text-center shadow-sm">
+                  <Truck size={48} className="text-blue-600 mx-auto mb-4" />
+                  <h2 className="text-xl font-bold text-[#1A1A1A] mb-2">Tracking Module</h2>
+                  <p className="text-gray-500">Enter your booking ID to track status</p>
+                </div>
+              </div>
+            </PageTransition>
+          )}
+          {route.name === "analytics" && <AnalyticsPage key="analytics" />}
+          {route.name === "capabilities" && (
+            <PageTransition key="capabilities" className="min-h-screen pt-16">
+              <CapabilitiesPage />
+            </PageTransition>
+          )}
+          {route.name === "admin" && (
+            <PageTransition key="admin" className="min-h-screen pt-24">
+              <div className="max-w-7xl mx-auto px-6">
+                <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#1A1A1A] mb-4">Airline Administration</h1>
+                <p className="text-lg text-gray-500">Manage capacity and bookings</p>
+              </div>
+            </PageTransition>
+          )}
+          {route.name === "reconciliation" && (
+            <PageTransition key="reconciliation" className="min-h-screen pt-24">
+              <div className="max-w-7xl mx-auto px-6">
+                <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#1A1A1A] mb-4">Reconciliation</h1>
+                <p className="text-lg text-gray-500">Financial reports and settlement</p>
+              </div>
+            </PageTransition>
+          )}
+          {route.name === "status" && (
+            <PageTransition key="status" className="min-h-screen pt-24">
+              <div className="max-w-7xl mx-auto px-6">
+                <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#1A1A1A] mb-4">System Status</h1>
+                <p className="text-lg text-gray-500">Service health monitoring</p>
+              </div>
+            </PageTransition>
+          )}
+          {route.name === "settings" && (
+            <PageTransition key="settings" className="min-h-screen pt-24">
+              <div className="max-w-7xl mx-auto px-6">
+                <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#1A1A1A] mb-4">Settings</h1>
+                <p className="text-lg text-gray-500">Configure your preferences</p>
+              </div>
+            </PageTransition>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
   );
 }
 
 const rootElement = document.getElementById("root");
 if (rootElement) {
-  createRoot(rootElement).render(<App />);
+  createRoot(rootElement).render(
+    <ErrorBoundary>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </ErrorBoundary>
+  );
 }

@@ -53,23 +53,23 @@ export const FreightIndexWidget: React.FC = () => {
   const path = useMemo(() => toPath(series, w, h), [series]);
 
   return (
-    <div className="bg-[#0a0a0a]/90 backdrop-blur-sm border border-[#1f1f1f] rounded-2xl p-5 shadow-xl shadow-black/40">
+    <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
       <div className="flex items-start justify-between mb-3">
         <div>
-          <h3 className="text-sm font-semibold text-white">Freight Index</h3>
-          <p className="text-[10px] text-[#666]">Last 30 days (mocked if backend lacks pricing history)</p>
+          <h3 className="text-sm font-bold text-[#1A1A1A]">Freight Index</h3>
+          <p className="text-xs text-gray-500 mt-0.5">Last 30 days (mocked)</p>
         </div>
-        <div className={`flex items-center gap-1 text-xs ${up ? "text-emerald-300" : "text-red-300"}`}>
+        <div className={`flex items-center gap-1 text-xs font-semibold ${up ? "text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full" : "text-red-600 bg-red-50 px-2 py-0.5 rounded-full"}`}>
           {up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
           {up ? "+" : ""}
           {change}%
         </div>
       </div>
 
-      <div className="flex gap-2 mb-3">
+      <div className="flex gap-2 mb-4">
         <select
           aria-label="Freight index mode"
-          className="bg-[#111] border border-[#222] rounded-lg px-2 py-1 text-xs text-white"
+          className="bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 text-xs text-[#1A1A1A] focus:outline-none focus:border-blue-500"
           value={mode}
           onChange={(e) => setMode(e.target.value as any)}
         >
@@ -79,7 +79,7 @@ export const FreightIndexWidget: React.FC = () => {
         </select>
         <select
           aria-label="Freight index region"
-          className="bg-[#111] border border-[#222] rounded-lg px-2 py-1 text-xs text-white"
+          className="bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 text-xs text-[#1A1A1A] focus:outline-none focus:border-blue-500"
           value={region}
           onChange={(e) => setRegion(e.target.value as any)}
         >
@@ -89,17 +89,17 @@ export const FreightIndexWidget: React.FC = () => {
         </select>
       </div>
 
-      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="block w-full">
-        <path d={path} fill="none" stroke={up ? "#34d399" : "#f87171"} strokeWidth="2" strokeLinejoin="round" />
-        <path d={`${path} L ${w - 6} ${h - 6} L 6 ${h - 6} Z`} fill={up ? "rgba(52,211,153,0.08)" : "rgba(248,113,113,0.08)"} />
-      </svg>
+      <div className="relative h-[80px] w-full bg-gray-50/50 rounded-lg p-2 border border-gray-100">
+        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="block w-full h-full">
+          <path d={path} fill="none" stroke={up ? "#10b981" : "#ef4444"} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <path d={`${path} L ${w} ${h} L 0 ${h} Z`} fill={up ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.1)"} stroke="none" />
+        </svg>
+      </div>
 
-      <div className="mt-2 flex justify-between text-[10px] text-[#666]">
+      <div className="mt-3 flex justify-between text-xs text-gray-400 font-medium uppercase tracking-wide">
         <span>{mode}</span>
         <span>{region}</span>
       </div>
     </div>
   );
 };
-
-

@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { CheckCircle2, Clock, AlertTriangle, Truck, Plane, Anchor, Package } from "lucide-react";
+import { CheckCircle2, Clock, AlertTriangle, Truck, Plane, Package } from "lucide-react";
 
 export type TimelineState = "pending" | "in_progress" | "completed" | "delayed";
 
@@ -67,31 +67,31 @@ export function mapBookingToTimeline(input: { status?: string; created_at?: stri
 export const ShipmentTimeline: React.FC<{ steps: TimelineStep[] }> = ({ steps }) => {
   const rendered = useMemo(() => steps, [steps]);
   const stateColor = (s: TimelineState) =>
-    s === "completed" ? "text-emerald-300" : s === "in_progress" ? "text-white" : s === "delayed" ? "text-amber-300" : "text-[#666]";
+    s === "completed" ? "text-emerald-700" : s === "in_progress" ? "text-blue-700" : s === "delayed" ? "text-amber-700" : "text-gray-400";
   const dot = (s: TimelineState) =>
-    s === "completed" ? "bg-emerald-400" : s === "in_progress" ? "bg-white" : s === "delayed" ? "bg-amber-400" : "bg-[#333]";
+    s === "completed" ? "bg-emerald-500" : s === "in_progress" ? "bg-blue-500" : s === "delayed" ? "bg-amber-500" : "bg-gray-200";
 
   return (
-    <div className="bg-[#0a0a0a]/90 backdrop-blur-sm border border-[#1f1f1f] rounded-2xl p-6 shadow-xl shadow-black/40">
-      <h3 className="text-sm font-semibold text-white mb-4">Shipment Lifecycle</h3>
-      <div className="space-y-4">
+    <div className="bg-white border border-gray-200 rounded-2xl p-8 shadow-sm">
+      <h3 className="text-lg font-bold text-[#1A1A1A] mb-6">Shipment Lifecycle</h3>
+      <div className="space-y-0">
         {rendered.map((s, i) => {
           const Icon = iconFor(s.key, s.state);
           return (
-            <div key={s.key} className="flex gap-4">
+            <div key={s.key} className="flex gap-4 group">
               <div className="flex flex-col items-center">
-                <div className={`w-2.5 h-2.5 rounded-full ${dot(s.state)}`} />
-                {i < rendered.length - 1 && <div className="w-[2px] flex-1 bg-[#1f1f1f] mt-2" />}
+                <div className={`w-3 h-3 rounded-full ${dot(s.state)} z-10 ring-4 ring-white group-hover:scale-110 transition-transform`} />
+                {i < rendered.length - 1 && <div className="w-0.5 flex-1 bg-gray-100 -mt-1 -mb-1" />}
               </div>
-              <div className="flex-1">
+              <div className="flex-1 pb-8">
                 <div className="flex items-center justify-between">
-                  <div className={`flex items-center gap-2 text-xs font-semibold ${stateColor(s.state)}`}>
-                    <Icon size={14} />
+                  <div className={`flex items-center gap-2 text-sm font-semibold ${stateColor(s.state)}`}>
+                    <Icon size={16} />
                     {s.title}
                   </div>
-                  <div className="text-[10px] text-[#666]">{s.timestamp ? new Date(s.timestamp).toLocaleString() : ""}</div>
+                  <div className="text-xs text-gray-500 font-medium">{s.timestamp ? new Date(s.timestamp).toLocaleString() : ""}</div>
                 </div>
-                {s.note && <div className="text-[10px] text-[#777] mt-1">{s.note}</div>}
+                {s.note && <div className="text-xs text-gray-500 mt-1">{s.note}</div>}
               </div>
             </div>
           );
@@ -100,5 +100,3 @@ export const ShipmentTimeline: React.FC<{ steps: TimelineStep[] }> = ({ steps })
     </div>
   );
 };
-
-
