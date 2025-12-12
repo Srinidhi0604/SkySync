@@ -1,0 +1,140 @@
+openapi: 3.0.3
+info:
+  title: SkySync UI Compatibility Stubs
+  version: 0.0.1
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/availability:
+    get:
+      summary: Search capacity
+      parameters:
+        - in: query
+          name: origin
+          schema: { type: string }
+        - in: query
+          name: destination
+          schema: { type: string }
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: list of flights
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Availability'
+  /api/bookings:
+    get:
+      summary: List bookings
+      parameters:
+        - in: query
+          name: user
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 50 }
+        - in: query
+          name: offset
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: bookings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+    post:
+      summary: Create booking
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                flight_id: { type: string }
+                airline_id: { type: string }
+                amount_kg: { type: number }
+      responses:
+        '200':
+          description: booking created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+  /api/airlines:
+    get:
+      summary: List airlines
+      responses:
+        '200':
+          description: airlines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Airline'
+  /api/me:
+    get:
+      summary: Current user
+      responses:
+        '200':
+          description: user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+  /api/reconciliation/snapshot:
+    get:
+      summary: Reconciliation snapshot
+      responses:
+        '200':
+          description: snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+components:
+  schemas:
+    Availability:
+      type: object
+      properties:
+        id: { type: string }
+        flight_number: { type: string }
+        airline_id: { type: string }
+        origin: { type: string }
+        destination: { type: string }
+        departure_time: { type: string, format: date-time }
+        available_kg: { type: number }
+    Booking:
+      type: object
+      properties:
+        id: { type: string }
+        flight_id: { type: string }
+        airline_id: { type: string }
+        amount_kg: { type: number }
+        status: { type: string }
+        idempotency_key: { type: string }
+        created_at: { type: string, format: date-time }
+    Airline:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+    User:
+      type: object
+      properties:
+        email: { type: string }
+        role: { type: string }
+

@@ -1,0 +1,41 @@
+name: ui-checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+      - name: Install deps
+        run: npm install
+      - name: Start mock server
+        run: |
+          npx json-server --watch mock/fixtures/availability.json --port 8089 &
+      - name: Lint
+        run: npm run lint --if-present
+      - name: Contract tests
+        run: npx jest tests/contract --runInBand
+      - name: Playwright install
+        run: npx playwright install --with-deps
+      - name: E2E (mock)
+        env:
+          E2E_BASE: http://localhost:8082
+        run: |
+          # assume frontend is served separately or use preview server
+          npx playwright test tests/e2e/booking.e2e.spec.ts --reporter=line
+      - name: Artifact on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-logs
+          path: |
+            playwright-report
+            test-results
+

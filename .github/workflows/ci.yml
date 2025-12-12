@@ -1,0 +1,60 @@
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  lint-test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+      - name: Install
+        run: npm install
+      - name: Type check
+        run: npm run build -- --noEmit
+      - name: Unit tests
+        run: npm test -- --runInBand
+      - name: Build docker images
+        uses: docker/setup-buildx-action@v3
+      - name: Build API image
+        run: |
+          docker build -t cargoshare/api-gateway:ci -f services/api-gateway/Dockerfile .
+      - name: Save docker image artifact
+        run: |
+          docker save cargoshare/api-gateway:ci | gzip > api-gateway.tar.gz
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-gateway-image
+          path: api-gateway.tar.gz
+
+  smoke:
+    needs: lint-test-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker compose smoke
+        run: |
+          docker compose up -d --build postgres redis rabbitmq elasticsearch api-gateway auth aggregator booking ledger connector-stub
+          sleep 20
+          npm install
+          npm run seed
+          bash scripts/smoke-test.sh
+      - name: Logs
+        if: always()
+        run: docker compose logs > compose.log
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-logs
+          path: compose.log
+
+
+

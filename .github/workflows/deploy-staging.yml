@@ -1,0 +1,31 @@
+name: deploy-staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag to deploy"
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFIG: ${{ github.workspace }}/kubeconfig
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v4
+      - name: Write kubeconfig
+        run: |
+          echo "${{ secrets.STAGING_KUBECONFIG_B64 }}" | base64 -d > $KUBECONFIG
+      - name: Helm template dry-run
+        run: |
+          helm template cargoshare charts/api-gateway --values charts/values-staging.yaml --set image.tag=${{ inputs.image_tag }} >/tmp/render.yaml
+      - name: Apply (dry-run)
+        run: kubectl --kubeconfig $KUBECONFIG apply -f /tmp/render.yaml --dry-run=server
+      - name: Notes
+        run: echo "Use secrets REGISTRY_USER/REGISTRY_PASS for private registry access"
+
+
+

@@ -1,0 +1,187 @@
+openapi: 3.0.3
+info:
+  title: CargoShare API
+  version: 0.2.0
+paths:
+  /healthz:
+    get:
+      summary: Service health
+      responses:
+        '200':
+          description: ok
+  /metrics:
+    get:
+      summary: Basic metrics
+      responses:
+        '200':
+          description: counters
+  /auth/login:
+    post:
+      summary: Login and receive JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: JWT issued
+  /auth/me:
+    get:
+      summary: Get current user
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: ok }
+  /connectors/{airline_id}/inventory:
+    post:
+      summary: Connector inventory ingest
+      parameters:
+        - in: path
+          name: airline_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                flight_number: { type: string }
+                origin: { type: string }
+                destination: { type: string }
+                departure_time: { type: string, format: date-time }
+                capacity:
+                  type: object
+                  properties:
+                    amount: { type: number }
+                    unit: { type: string, enum: [KG, ULD, PALLET, CBM] }
+                    uld_type: { type: string }
+                    pallet_kg_estimate: { type: number }
+                    density_kg_per_cbm: { type: number }
+      responses:
+        '202': { description: accepted }
+  /connectors/{airline_id}/book:
+    post:
+      summary: Booking request to connector
+      parameters:
+        - in: path
+          name: airline_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                flight_id: { type: string }
+                amount_kg: { type: number }
+      responses:
+        '200': { description: ACK or REJECT }
+        '409': { description: insufficient }
+  /search:
+    get:
+      summary: Search capacity (Elasticsearch)
+      parameters:
+        - in: query
+          name: origin
+          required: true
+          schema: { type: string }
+        - in: query
+          name: destination
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: list capacity
+  /bookings:
+    post:
+      summary: Create booking with idempotency and Redis lock
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                flight_id: { type: string }
+                airline_id: { type: string }
+                amount_kg: { type: number }
+      responses:
+        '200': { description: booking }
+        '409': { description: insufficient or locked }
+    get:
+      summary: List bookings (paginated)
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: list bookings
+  /bookings/{id}:
+    get:
+      summary: Get booking
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: booking }
+        '404': { description: not found }
+  /audit:
+    get:
+      summary: Query audit events
+      parameters:
+        - in: query
+          name: booking_id
+          schema: { type: string }
+      responses:
+        '200': { description: events }
+  /reconciliation/run:
+    get:
+      summary: Trigger reconciliation
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          schema: { type: string, format: date-time }
+      responses:
+        '200': { description: reconciliation report }
+  /settlement/run:
+    get:
+      summary: Trigger settlement report
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          schema: { type: string, format: date-time }
+      responses:
+        '200': { description: settlement report }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
