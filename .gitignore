@@ -1,0 +1,6 @@
+node_modules
+dist/
+**/dist/
+.cursor/
+tmp-*.log
+tmp-index.html
