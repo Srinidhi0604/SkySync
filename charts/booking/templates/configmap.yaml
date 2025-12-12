@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "booking.fullname" . }}-config
+data:
+  RESERVATION_TTL_SECONDS: "{{ .Values.env.RESERVATION_TTL_SECONDS }}"
+  CONNECTOR_RETRY_COUNT: "{{ .Values.env.CONNECTOR_RETRY_COUNT }}"
+
+
+

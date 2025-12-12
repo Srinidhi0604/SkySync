@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "api-gateway.fullname" . }}-config
+data:
+  GATEWAY_PORT: "{{ .Values.env.GATEWAY_PORT }}"
+
+
+

@@ -1,0 +1,35 @@
+image:
+  repository: ghcr.io/org/cargoshare-ledger
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 3004
+
+env:
+  DATABASE_URL: postgres://postgres:postgres@postgres:5432/cargos
+  AUDIT_LOG_PATH: /data/audit.log
+  AUDIT_HMAC_KEY_PATH: /secrets/audit_hmac.key
+  RABBITMQ_URL: amqp://rabbitmq:5672
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 400m
+    memory: 256Mi
+
+livenessProbe:
+  path: /healthz
+readinessProbe:
+  path: /healthz
+
+hpa:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+  cpu: 60
+
+
+

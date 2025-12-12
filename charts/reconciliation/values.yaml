@@ -1,0 +1,25 @@
+image:
+  repository: ghcr.io/org/cargoshare-reconciliation
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 3010
+
+schedule: "0 * * * *"
+
+env:
+  DATABASE_URL: postgres://postgres:postgres@postgres:5432/cargos
+  REDIS_URL: redis://redis:6379
+  RECON_INTERVAL_MINUTES: "60"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 400m
+    memory: 256Mi
+
+
+

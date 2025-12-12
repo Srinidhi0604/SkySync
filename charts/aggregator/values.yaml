@@ -1,0 +1,37 @@
+image:
+  repository: ghcr.io/org/cargoshare-aggregator
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 3002
+
+env:
+  DATABASE_URL: postgres://postgres:postgres@postgres:5432/cargos
+  REDIS_URL: redis://redis:6379
+  LEDGER_URL: http://ledger:3004
+  RABBITMQ_URL: amqp://rabbitmq:5672
+  ELASTICSEARCH_URL: http://elasticsearch:9200
+
+resources:
+  requests:
+    cpu: 150m
+    memory: 256Mi
+  limits:
+    cpu: 600m
+    memory: 512Mi
+
+livenessProbe:
+  path: /healthz
+readinessProbe:
+  path: /healthz
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  cpu: 60
+  customQueueLength: null
+
+
+

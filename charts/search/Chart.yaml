@@ -1,0 +1,9 @@
+apiVersion: v2
+name: search
+description: CargoShare search (aggregator-backed) service
+type: application
+version: 0.3.0
+appVersion: "0.3.0"
+
+
+

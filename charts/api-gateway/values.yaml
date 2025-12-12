@@ -1,0 +1,38 @@
+image:
+  repository: ghcr.io/org/cargoshare-api-gateway
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 8080
+
+env:
+  AUTH_URL: http://auth:3001
+  AGGREGATOR_URL: http://aggregator:3002
+  BOOKING_URL: http://booking:3003
+  LEDGER_URL: http://ledger:3004
+  CONNECTOR_URL: http://connector-stub:3005
+  GATEWAY_PORT: "8080"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+livenessProbe:
+  path: /healthz
+readinessProbe:
+  path: /healthz
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  cpu: 60
+  customQueueLength: null
+
+
+

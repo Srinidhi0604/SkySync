@@ -1,0 +1,34 @@
+image:
+  repository: ghcr.io/org/cargoshare-auth
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 3001
+
+env:
+  DATABASE_URL: postgres://postgres:postgres@postgres:5432/cargos
+  JWT_PRIVATE_KEY_PATH: /secrets/jwt_private.pem
+  JWT_PUBLIC_KEY_PATH: /secrets/jwt_public.pem
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+livenessProbe:
+  path: /healthz
+readinessProbe:
+  path: /healthz
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  cpu: 60
+
+
+

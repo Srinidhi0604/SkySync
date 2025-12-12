@@ -1,0 +1,24 @@
+global:
+  imageTag: "prod"
+  registry: ghcr.io/org
+
+resourcesProfile:
+  default:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1
+      memory: 1Gi
+
+ingress:
+  enabled: true
+  className: nginx
+  tls:
+    enabled: true
+    secretName: cargoshare-prod-tls
+    hosts:
+      - cargoshare.example.com
+
+
+

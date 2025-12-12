@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "search.fullname" . }}
+spec:
+  selector:
+    app: {{ include "search.name" . }}
+  ports:
+    - port: 80
+      targetPort: {{ .Values.service.port }}
+      name: http
+
+
+

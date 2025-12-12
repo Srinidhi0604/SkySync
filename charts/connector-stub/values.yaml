@@ -1,0 +1,29 @@
+image:
+  repository: ghcr.io/org/cargoshare-connector-stub
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 3005
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+livenessProbe:
+  path: /healthz
+readinessProbe:
+  path: /healthz
+
+hpa:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 1
+  cpu: 80
+
+
+

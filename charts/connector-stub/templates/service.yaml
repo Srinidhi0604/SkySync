@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "connector-stub.fullname" . }}
+spec:
+  selector:
+    app: {{ include "connector-stub.name" . }}
+  ports:
+    - port: 80
+      targetPort: {{ .Values.service.port }}
+      name: http
+
+
+

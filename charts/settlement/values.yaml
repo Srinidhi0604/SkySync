@@ -1,0 +1,24 @@
+image:
+  repository: ghcr.io/org/cargoshare-settlement
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 3011
+
+schedule: "15 * * * *"
+
+env:
+  DATABASE_URL: postgres://postgres:postgres@postgres:5432/cargos
+  SETTLEMENT_INTERVAL_MINUTES: "60"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 400m
+    memory: 256Mi
+
+
+

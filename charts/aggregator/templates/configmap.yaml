@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "aggregator.fullname" . }}-config
+data:
+  LEDGER_URL: "{{ .Values.env.LEDGER_URL }}"
+  ELASTICSEARCH_URL: "{{ .Values.env.ELASTICSEARCH_URL }}"
+
+
+
