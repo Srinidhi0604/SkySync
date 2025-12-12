@@ -1,0 +1,21 @@
+[
+  {
+    "id": "flt-001",
+    "flight_number": "AL123",
+    "airline_id": "ALPHA",
+    "origin": "SFO",
+    "destination": "LHR",
+    "departure_time": "2025-12-12T10:00:00Z",
+    "available_kg": 4200
+  },
+  {
+    "id": "flt-002",
+    "flight_number": "BR456",
+    "airline_id": "BRAVO",
+    "origin": "SFO",
+    "destination": "LHR",
+    "departure_time": "2025-12-12T14:00:00Z",
+    "available_kg": 2800
+  }
+]
+
