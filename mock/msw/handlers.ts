@@ -151,5 +151,52 @@ export const handlers = [
   rest.get(`${API}/api/reconciliation/snapshot`, (req, res, ctx) => {
     return res(ctx.status(200), ctx.json(reconciliation));
   }),
+
+  // Demo Mode platform endpoints
+  rest.get(`${API}/platform/ops/summary`, (_req, res, ctx) => {
+    return res(
+      ctx.status(200),
+      ctx.json({
+        incidents: [{ id: "inc-1", title: "Degraded booking latency", severity: "medium", since: "15m" }],
+        services: [
+          { name: "gateway", status: "ok", p99_ms: 180 },
+          { name: "aggregator", status: "degraded", p99_ms: 420 },
+          { name: "booking", status: "ok", p99_ms: 210 },
+        ],
+        deployments: [{ service: "gateway", version: "1.12.3", time: "2025-12-13T00:00:00Z" }],
+      })
+    );
+  }),
+
+  rest.get(`${API}/platform/integrations`, (_req, res, ctx) => {
+    return res(
+      ctx.status(200),
+      ctx.json({
+        connectors: [
+          { id: "ups", name: "UPS", status: "connected" },
+          { id: "fdx", name: "FedEx", status: "connected" },
+          { id: "dhl", name: "DHL", status: "pending" },
+        ],
+        webhooks: [
+          { id: "wh-1", url: "https://example.com/webhook", status: "active", deliveries24h: 42, failures24h: 1 },
+        ],
+      })
+    );
+  }),
+
+  rest.get(`${API}/platform/usage`, (_req, res, ctx) => {
+    return res(
+      ctx.status(200),
+      ctx.json({
+        requests: 12450,
+        bookings: 320,
+        overage_pct: 12,
+        top_tenants: [
+          { id: "demo-org", requests: 5400, bookings: 140 },
+          { id: "acme", requests: 4200, bookings: 110 },
+        ],
+      })
+    );
+  }),
 ];
 

@@ -16,6 +16,7 @@ import {
   Settings,
   Bell,
   Search,
+  Sparkles,
   Plane,
   TrendingUp,
   Zap,
@@ -44,6 +45,33 @@ import { ShipmentTimeline, mapBookingToTimeline } from "./components/ShipmentTim
 import { RateSearchBookingView } from "./components/RateSearchBooking";
 import { CapabilitiesPage } from "./components/CapabilitiesPage";
 import { LandingPage } from "./pages/LandingPage";
+import { AIChatBooking } from "./components/AIChatBooking";
+import { CarrierDashboardPage } from "./pages/CarrierDashboardPage";
+import { OperationsConsolePage } from "./pages/platform/OperationsConsolePage";
+import { IntegrationHubPage } from "./pages/platform/IntegrationHubPage";
+import { TenantAdminPage } from "./pages/platform/TenantAdminPage";
+import { WorkflowBuilderPage } from "./pages/platform/WorkflowBuilderPage";
+import { UsageMeteringPage } from "./pages/platform/UsageMeteringPage";
+import { IntelligencePage } from "./pages/platform/IntelligencePage";
+import { PricingPage } from "./pages/PricingPage";
+
+// New workspace pages
+import { AdvancedBookingWorkspace } from "./pages/workspace/AdvancedBookingWorkspace";
+import { LaneIntelligencePage } from "./pages/workspace/LaneIntelligencePage";
+import { ApprovalQueuePage } from "./pages/workspace/ApprovalQueuePage";
+import { FallbackViewerPage } from "./pages/workspace/FallbackViewerPage";
+import { CarrierPerformancePage } from "./pages/workspace/CarrierPerformancePage";
+import { BookingRulesPlayground } from "./pages/workspace/BookingRulesPlayground";
+import { TrustCompliancePage } from "./pages/workspace/TrustCompliancePage";
+
+// Carrier-first pages (distinct experience from Forwarder)
+import { CarrierOverviewDashboardPage } from "./pages/carrier/CarrierOverviewDashboardPage";
+import { CarrierCapacityManagementPage } from "./pages/carrier/CarrierCapacityManagementPage";
+import { CarrierPricingOffersPage } from "./pages/carrier/CarrierPricingOffersPage";
+import { CarrierInboundBookingsPage } from "./pages/carrier/CarrierInboundBookingsPage";
+import { CarrierIntegrationsPage } from "./pages/carrier/CarrierIntegrationsPage";
+import { CarrierSettingsPage } from "./pages/carrier/CarrierSettingsPage";
+import { CarrierSettlementFinancePage } from "./pages/carrier/CarrierSettlementFinancePage";
 
 // Cinematic UI pages (Still dark mode, might need refactoring or removal if full light mode is required)
 // For now, I will keep them but prioritize the new Light Theme app structure
@@ -55,7 +83,7 @@ import { SystemStatusPage as CinematicStatus } from "./pages/cinematic/SystemSta
 import { AirlineAdminPage as CinematicAdmin } from "./pages/cinematic/AirlineAdminPage";
 import { ReconciliationPage as CinematicReconciliation } from "./pages/cinematic/ReconciliationPage";
 import { SettingsPage as CinematicSettings } from "./pages/cinematic/SettingsPage";
-import { FEATURE_FLAG_NEW_UI } from "./services/api-cinematic";
+import { FEATURE_FLAG_NEW_UI, FEATURE_FLAG_DEMO_MODE } from "./services/api-cinematic";
 
 // --- API CONFIG ---
 const base =
@@ -64,6 +92,15 @@ const base =
     ? document.querySelector('meta[name="gateway-url"]')?.getAttribute('content') || undefined
     : undefined) ||
   'http://localhost:8080';
+
+function getTenantId() {
+  if (typeof window === "undefined") return "demo-org";
+  return localStorage.getItem("skysync_tenant_id") || "demo-org";
+}
+
+function tenantHeaders(extra: Record<string, string> = {}) {
+  return { ...extra, "X-Tenant-Id": getTenantId() };
+}
 
 // --- TYPES ---
 type Flight = {
@@ -178,10 +215,36 @@ type Route =
   | { name: "landing" }
   | { name: "dashboard" }
   | { name: "capacity" }
+  | { name: "ai_booking" }
+  | { name: "carrier_dashboard" }
   | { name: "bookings" }
   | { name: "booking_detail"; id: string }
+  | { name: "booking_workspace" }
+  | { name: "lane_intelligence" }
+  | { name: "approval_queue" }
+  | { name: "fallback_decisions" }
+  | { name: "carrier_performance" }
+  | { name: "booking_rules_playground" }
+  | { name: "trust_compliance" }
+  // Carrier-first routes (distinct shell)
+  | { name: "carrier_overview" }
+  | { name: "carrier_capacity" }
+  | { name: "carrier_pricing" }
+  | { name: "carrier_inbound_bookings" }
+  | { name: "carrier_ops" }
+  | { name: "carrier_analytics" }
+  | { name: "carrier_finance" }
+  | { name: "carrier_integrations" }
+  | { name: "carrier_settings" }
   | { name: "tracking" }
   | { name: "analytics" }
+  | { name: "ops_console" }
+  | { name: "integration_hub" }
+  | { name: "tenant_admin" }
+  | { name: "workflow_builder" }
+  | { name: "usage_metering" }
+  | { name: "intelligence" }
+  | { name: "pricing" }
   | { name: "admin" }
   | { name: "status" }
   | { name: "reconciliation" }
@@ -194,13 +257,44 @@ function parseHash(): Route {
   const path = h.startsWith("/") ? h : `/${h}`;
   if (path === "" || path === "/") return { name: "landing" }; // Default to Landing Page if root
   if (path.startsWith("/capacity")) return { name: "capacity" };
+  if (path.startsWith("/ai-booking")) return { name: "ai_booking" };
+  // Back-compat: old carrier route -> carrier overview
+  if (path.startsWith("/carrier-dashboard")) return { name: "carrier_overview" };
+  if (path.startsWith("/carrier")) {
+    // Carrier-first subroutes
+    if (path.startsWith("/carrier/overview")) return { name: "carrier_overview" };
+    if (path.startsWith("/carrier/capacity")) return { name: "carrier_capacity" };
+    if (path.startsWith("/carrier/pricing")) return { name: "carrier_pricing" };
+    if (path.startsWith("/carrier/bookings")) return { name: "carrier_inbound_bookings" };
+    if (path.startsWith("/carrier/ops")) return { name: "carrier_ops" };
+    if (path.startsWith("/carrier/analytics")) return { name: "carrier_analytics" };
+    if (path.startsWith("/carrier/finance")) return { name: "carrier_finance" };
+    if (path.startsWith("/carrier/integrations")) return { name: "carrier_integrations" };
+    if (path.startsWith("/carrier/settings")) return { name: "carrier_settings" };
+    // default carrier root
+    return { name: "carrier_overview" };
+  }
+  if (path.startsWith("/carrier-performance")) return { name: "carrier_performance" };
   if (path.startsWith("/bookings/")) {
     const m = path.match(/^\/bookings\/([^/]+)$/);
     if (m) return { name: "booking_detail", id: decodeURIComponent(m[1]) };
   }
+  if (path.startsWith("/booking-workspace")) return { name: "booking_workspace" };
   if (path.startsWith("/bookings")) return { name: "bookings" };
+  if (path.startsWith("/lane-intelligence")) return { name: "lane_intelligence" };
+  if (path.startsWith("/approval-queue")) return { name: "approval_queue" };
+  if (path.startsWith("/fallback-decisions")) return { name: "fallback_decisions" };
+  if (path.startsWith("/booking-rules")) return { name: "booking_rules_playground" };
+  if (path.startsWith("/trust-compliance")) return { name: "trust_compliance" };
   if (path.startsWith("/tracking")) return { name: "tracking" };
   if (path.startsWith("/analytics")) return { name: "analytics" };
+  if (path.startsWith("/ops")) return { name: "ops_console" };
+  if (path.startsWith("/integrations")) return { name: "integration_hub" };
+  if (path.startsWith("/tenant-admin")) return { name: "tenant_admin" };
+  if (path.startsWith("/workflow")) return { name: "workflow_builder" };
+  if (path.startsWith("/usage")) return { name: "usage_metering" };
+  if (path.startsWith("/intelligence")) return { name: "intelligence" };
+  if (path.startsWith("/pricing")) return { name: "pricing" };
   if (path.startsWith("/admin")) return { name: "admin" };
   if (path.startsWith("/status")) return { name: "status" };
   if (path.startsWith("/reconciliation")) return { name: "reconciliation" };
@@ -226,9 +320,53 @@ function inferRoleFromEmail(email: string): UserRole {
 function canAccess(route: Route, role: UserRole): boolean {
   const name = route.name;
   if (name === "landing") return true;
-  if (["dashboard", "capacity", "bookings", "booking_detail", "tracking", "analytics", "capabilities", "status"].includes(name)) {
-    return true; // readable by all roles
+
+  // Carrier-first experience: carriers should NOT see forwarder marketplace pages.
+  if (role === "carrier") {
+    // Allowed carrier pages (carrier shell + shared carrier ops)
+    if ([
+      "carrier_overview",
+      "carrier_capacity",
+      "carrier_pricing",
+      "carrier_inbound_bookings",
+      "approval_queue",
+      "carrier_ops",
+      "carrier_analytics",
+      "carrier_finance",
+      "carrier_integrations",
+      "carrier_settings",
+      "trust_compliance",
+      "status",
+      "admin",
+      "carrier_dashboard",
+      "pricing", // Subscription plans page available to all roles
+      "ops_console", // Platform operations
+      "integration_hub", // Integrations
+    ].includes(name)) return true;
+    // Everything else is blocked for carrier (no buyer view)
+    return false;
   }
+
+  // Pages accessible to all authenticated roles
+  if ([
+    "dashboard", "capacity", "ai_booking", "bookings", "booking_detail", "tracking", 
+    "analytics", "capabilities", "status", "booking_workspace", "lane_intelligence",
+    "fallback_decisions", "carrier_performance", "pricing"
+  ].includes(name)) {
+    return true;
+  }
+  // Approval queue: Admin + Carrier only
+  if (name === "approval_queue") return role === "admin" || role === "carrier";
+  // Trust & Compliance: Admin + Carrier (read-only for carrier)
+  if (name === "trust_compliance") return role === "admin" || role === "carrier";
+  // Booking Rules Playground (Demo): Admin only
+  if (name === "booking_rules_playground") return role === "admin";
+  // Platform pages (Demo)
+  if (["ops_console", "integration_hub", "workflow_builder", "usage_metering", "intelligence"].includes(name)) {
+    return role === "admin" || role === "carrier";
+  }
+  if (name === "tenant_admin") return role === "admin";
+  if (name === "carrier_dashboard") return role === "carrier" || role === "admin";
   if (name === "admin") return role === "admin" || role === "carrier";
   if (name === "reconciliation" || name === "settings") return role === "admin";
   return false;
@@ -238,7 +376,8 @@ function canAccess(route: Route, role: UserRole): boolean {
 type NavItem = {
   label: string;
   href?: string;
-  children?: { label: string; href: string; description?: string; icon?: React.ReactNode }[];
+  roles?: UserRole[];
+  children?: { label: string; href: string; description?: string; icon?: React.ReactNode; roles?: UserRole[] }[];
 };
 
 const navItems: NavItem[] = [
@@ -248,6 +387,8 @@ const navItems: NavItem[] = [
       { label: "Search Capacity", href: "/capacity", description: "Find available cargo space", icon: <Search size={20} /> },
       { label: "Rate Search", href: "/bookings", description: "Compare rates across modes", icon: <DollarSign size={20} /> },
       { label: "Shipment Tracking", href: "/tracking", description: "Track your shipments", icon: <Truck size={20} /> },
+      { label: "AI Booking", href: "/ai-booking", description: "Chat to book & price", icon: <Sparkles size={20} /> },
+      { label: "Booking Workspace", href: "/booking-workspace", description: "Unified booking view", icon: <LayoutGrid size={20} /> },
     ],
   },
   {
@@ -255,18 +396,98 @@ const navItems: NavItem[] = [
     children: [
       { label: "Capabilities", href: "/capabilities", description: "Platform features", icon: <Globe size={20} /> },
       { label: "Analytics", href: "/analytics", description: "Business intelligence", icon: <BarChart3 size={20} /> },
+      { label: "Lane Intelligence", href: "/lane-intelligence", description: "Capacity trends & rate bands", icon: <TrendingUp size={20} /> },
+      { label: "Carrier Performance", href: "/carrier-performance", description: "Rankings & SLA compliance", icon: <Plane size={20} /> },
+      { label: "Fallback Decisions", href: "/fallback-decisions", description: "Understand booking fallbacks", icon: <ArrowRight size={20} /> },
     ],
   },
   {
     label: "Admin",
+    roles: ["admin", "carrier"],
     children: [
-      { label: "Airline Portal", href: "/admin", description: "Manage capacity", icon: <Shield size={20} /> },
-      { label: "Reconciliation", href: "/reconciliation", description: "Financial reports", icon: <FileText size={20} /> },
-      { label: "System Status", href: "/status", description: "Service health", icon: <Activity size={20} /> },
+      { label: "Carrier Dashboard", href: "/carrier-dashboard", description: "Carrier ops & pricing", icon: <Truck size={20} />, roles: ["carrier", "admin"] },
+      { label: "Approval Queue", href: "/approval-queue", description: "Pending approvals & SLA", icon: <Clock size={20} />, roles: ["carrier", "admin"] },
+      { label: "Trust & Compliance", href: "/trust-compliance", description: "Audit logs & settlements", icon: <Shield size={20} />, roles: ["carrier", "admin"] },
+      { label: "Airline Portal", href: "/admin", description: "Manage capacity", icon: <Plane size={20} />, roles: ["carrier", "admin"] },
+      { label: "Reconciliation", href: "/reconciliation", description: "Financial reports", icon: <FileText size={20} />, roles: ["admin"] },
+      { label: "System Status", href: "/status", description: "Service health", icon: <Activity size={20} />, roles: ["admin", "carrier"] },
+      { label: "Booking Rules", href: "/booking-rules", description: "Simulate rule outcomes", icon: <Settings size={20} />, roles: ["admin"] },
     ],
   },
   { label: "Dashboard", href: "/dashboard" },
 ];
+
+const carrierNavItems: NavItem[] = [
+  { label: "Dashboard", href: "/carrier/overview", roles: ["carrier", "admin"] },
+  {
+    label: "Commercial",
+    roles: ["carrier", "admin"],
+    children: [
+      { label: "Capacity Management", href: "/carrier/capacity", description: "Publish and monitor capacity", icon: <Box size={20} /> },
+      { label: "Pricing & Offers", href: "/carrier/pricing", description: "Yield and offer controls", icon: <DollarSign size={20} /> },
+    ],
+  },
+  {
+    label: "Bookings",
+    roles: ["carrier", "admin"],
+    children: [
+      { label: "Inbound Bookings", href: "/carrier/bookings", description: "Manage inbound demand", icon: <Package size={20} /> },
+      { label: "Approval Queue", href: "/approval-queue", description: "Approvals & SLA timers", icon: <Clock size={20} />, roles: ["carrier", "admin"] },
+    ],
+  },
+  {
+    label: "Operations",
+    roles: ["carrier", "admin"],
+    children: [
+      { label: "Operations Console", href: "/carrier/ops", description: "Health, incidents, exceptions", icon: <Activity size={20} /> },
+    ],
+  },
+  {
+    label: "Analytics",
+    roles: ["carrier", "admin"],
+    children: [
+      { label: "Performance & Analytics", href: "/carrier/analytics", description: "SLA, utilization, rankings", icon: <TrendingUp size={20} /> },
+    ],
+  },
+  {
+    label: "Finance",
+    roles: ["carrier", "admin"],
+    children: [
+      { label: "Settlement & Finance", href: "/carrier/finance", description: "Reconciliation and settlement", icon: <FileText size={20} /> },
+      { label: "Pricing & Plans", href: "/pricing", description: "Subscription plans", icon: <DollarSign size={20} /> },
+    ],
+  },
+  {
+    label: "Integrations",
+    roles: ["carrier", "admin"],
+    children: [
+      { label: "Carrier Integrations", href: "/carrier/integrations", description: "Connectors & webhooks", icon: <Globe size={20} /> },
+    ],
+  },
+  {
+    label: "Settings",
+    roles: ["carrier", "admin"],
+    children: [
+      { label: "Carrier Settings", href: "/carrier/settings", description: "Preferences and routing", icon: <Settings size={20} /> },
+      { label: "System Status", href: "/status", description: "Service health", icon: <Activity size={20} />, roles: ["admin", "carrier"] },
+    ],
+  },
+];
+
+if (FEATURE_FLAG_DEMO_MODE) {
+  navItems.push({
+    label: "Platform",
+    roles: ["admin", "carrier"],
+    children: [
+      { label: "Ops Console", href: "/ops", description: "Incidents & health", icon: <Activity size={20} />, roles: ["admin", "carrier"] },
+      { label: "Integration Hub", href: "/integrations", description: "Connectors & webhooks", icon: <Globe size={20} />, roles: ["admin", "carrier"] },
+      { label: "Tenant Admin", href: "/tenant-admin", description: "Org, roles, keys", icon: <Shield size={20} />, roles: ["admin"] },
+      { label: "Workflow Builder", href: "/workflow", description: "Approvals & SLAs", icon: <LayoutGrid size={20} />, roles: ["admin", "carrier"] },
+      { label: "Usage Metering", href: "/usage", description: "Requests & overage", icon: <BarChart3 size={20} />, roles: ["admin", "carrier"] },
+      { label: "Intelligence", href: "/intelligence", description: "Forecasts & anomalies", icon: <TrendingUp size={20} />, roles: ["admin", "carrier"] },
+    ],
+  });
+}
 
 const NavDropdown: React.FC<{ item: NavItem; isOpen: boolean; onToggle: () => void }> = ({ item, isOpen, onToggle }) => {
   if (!item.children) {
@@ -335,6 +556,22 @@ const Navigation: React.FC<{
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const role = user?.role;
+
+  const filteredNavItems = useMemo(() => {
+    const source = role === "carrier" ? carrierNavItems : navItems;
+    return source
+      .map((item) => {
+        if (item.roles && (!role || !item.roles.includes(role))) return null;
+        if (item.children) {
+          const children = item.children.filter((c) => !c.roles || (role && c.roles.includes(role)));
+          if (children.length === 0) return null;
+          return { ...item, children };
+        }
+        return item;
+      })
+      .filter(Boolean) as NavItem[];
+  }, [role]);
 
   useEffect(() => {
     const handleClickOutside = () => {
@@ -361,7 +598,7 @@ const Navigation: React.FC<{
 
             {/* Desktop Nav */}
             <div className="hidden lg:flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-              {navItems.map((item) => (
+              {filteredNavItems.map((item) => (
                 <NavDropdown
                   key={item.label}
                   item={item}
@@ -454,7 +691,7 @@ const Navigation: React.FC<{
             className="lg:hidden bg-white border-t border-gray-100"
           >
             <div className="px-6 py-4 space-y-1">
-              {navItems.map((item) =>
+              {filteredNavItems.map((item) =>
                 item.children ? (
                   <div key={item.label} className="py-2">
                     <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">{item.label}</div>
@@ -662,7 +899,9 @@ const SearchCapacityInline: React.FC<{
     setLoading(true);
     setMessage(null);
     try {
-      const res = await fetch(`${base}/search?origin=${origin}&destination=${destination}`);
+      const res = await fetch(`${base}/search?origin=${origin}&destination=${destination}`, {
+        headers: tenantHeaders(),
+      });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
@@ -863,7 +1102,7 @@ const BookingDetailPage: React.FC<{ id: string; showToast: (msg: string, type?: 
     const load = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`${base}/bookings/${id}`);
+        const res = await fetch(`${base}/bookings/${id}`, { headers: tenantHeaders() });
         if (res.ok) {
           setBooking(await res.json());
         } else {
@@ -961,6 +1200,12 @@ export default function App() {
   const [loginLoading, setLoginLoading] = useState(false);
   const { showToast } = useToast();
 
+  useEffect(() => {
+    if (typeof window !== "undefined" && !localStorage.getItem("skysync_tenant_id")) {
+      localStorage.setItem("skysync_tenant_id", "demo-org");
+    }
+  }, []);
+
   // Hash change listener
   useEffect(() => {
     const onHashChange = () => setRoute(parseHash());
@@ -997,7 +1242,7 @@ export default function App() {
     if (!user) return;
     const loadBookings = async () => {
       try {
-        const res = await fetch(`${base}/bookings?limit=25&offset=0`);
+        const res = await fetch(`${base}/bookings?limit=25&offset=0`, { headers: tenantHeaders() });
         if (res.ok) {
           const data = await res.json();
           setBookings(Array.isArray(data) ? data : []);
@@ -1015,7 +1260,7 @@ export default function App() {
     try {
       const res = await fetch(`${base}/auth/login`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: tenantHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
@@ -1025,7 +1270,8 @@ export default function App() {
         setUser({ email, token: data.token, role: userRole });
         setLoginModalOpen(false);
         showToast(`Signed in as ${userRole}`, "success");
-        navigateHash("/dashboard");
+        // Role-based landing
+        navigateHash(userRole === "carrier" ? "/carrier/overview" : "/dashboard");
       } else {
         setLoginError(data.error || "Login failed");
       }
@@ -1052,11 +1298,11 @@ export default function App() {
       const idkKey = generateIdempotencyKey();
       const res = await fetch(`${base}/bookings`, {
         method: "POST",
-        headers: {
+        headers: tenantHeaders({
           "Content-Type": "application/json",
           "Idempotency-Key": idkKey,
           Authorization: `Bearer ${user.token}`,
-        },
+        }),
         body: JSON.stringify({
           flight_id: flight.flight_id,
           airline_id: flight.airline_id,
@@ -1095,25 +1341,9 @@ export default function App() {
 
   // RBAC: block if user's role cannot access this route
   if (user && !canAccess(route, user.role)) {
-    return (
-      <div className="min-h-screen bg-white text-[#1A1A1A] font-sans selection:bg-black selection:text-white">
-        <Navigation user={user} onLogout={handleLogout} onOpenLogin={() => setLoginModalOpen(true)} />
-        <div className="relative z-10">
-          <PageTransition key="unauthorized" className="min-h-screen pt-24 pb-12 px-6 bg-white text-[#1A1A1A]">
-            <div className="max-w-4xl mx-auto text-center bg-amber-50 border border-amber-100 rounded-2xl p-10">
-              <h1 className="text-2xl font-bold text-amber-700 mb-3">Access Restricted</h1>
-              <p className="text-gray-600">Your role ({user.role}) does not have access to this page.</p>
-              <button
-                onClick={() => navigateHash("/dashboard")}
-                className="mt-6 px-6 py-2 bg-[#1A1A1A] text-white rounded-lg font-medium hover:bg-black"
-              >
-                Go to Dashboard
-              </button>
-            </div>
-          </PageTransition>
-        </div>
-      </div>
-    );
+    // Role-specific accounts should never see blocked pages; silently redirect to their home.
+    navigateHash(user.role === "carrier" ? "/carrier/overview" : "/dashboard");
+    return null;
   }
 
   return (
@@ -1121,9 +1351,65 @@ export default function App() {
       {/* Navigation */}
       <Navigation user={user!} onLogout={handleLogout} onOpenLogin={() => setLoginModalOpen(true)} />
 
+      {FEATURE_FLAG_DEMO_MODE && (
+        <div className="relative z-20 bg-amber-50 border-b border-amber-100 text-amber-800 text-sm py-2 px-6 text-center">
+          Demo Mode: Data is mocked for preview. Set FEATURE_FLAG_DEMO_MODE=false to hide.
+        </div>
+      )}
+
       {/* Page Content */}
       <div className="relative z-10">
         <AnimatePresence mode="wait">
+          {/* Carrier-first pages */}
+          {route.name === "carrier_overview" && (
+            <PageTransition key="carrier-overview" className="min-h-screen">
+              <CarrierOverviewDashboardPage />
+            </PageTransition>
+          )}
+          {route.name === "carrier_capacity" && (
+            <PageTransition key="carrier-capacity" className="min-h-screen">
+              <CarrierCapacityManagementPage />
+            </PageTransition>
+          )}
+          {route.name === "carrier_pricing" && (
+            <PageTransition key="carrier-pricing" className="min-h-screen">
+              <CarrierPricingOffersPage />
+            </PageTransition>
+          )}
+          {route.name === "carrier_inbound_bookings" && (
+            <PageTransition key="carrier-bookings" className="min-h-screen">
+              <CarrierInboundBookingsPage />
+            </PageTransition>
+          )}
+          {route.name === "carrier_ops" && (
+            <PageTransition key="carrier-ops" className="min-h-screen pt-24">
+              <div className="max-w-7xl mx-auto px-6">
+                <h1 className="text-4xl font-bold text-red-600">CARRIER OPS TEST - THIS SHOULD APPEAR</h1>
+                <OperationsConsolePage />
+              </div>
+            </PageTransition>
+          )}
+          {route.name === "carrier_analytics" && (
+            <PageTransition key="carrier-analytics" className="min-h-screen">
+              <CarrierPerformancePage />
+            </PageTransition>
+          )}
+          {route.name === "carrier_finance" && (
+            <PageTransition key="carrier-finance" className="min-h-screen">
+              <CarrierSettlementFinancePage />
+            </PageTransition>
+          )}
+          {route.name === "carrier_integrations" && (
+            <PageTransition key="carrier-integrations" className="min-h-screen">
+              <CarrierIntegrationsPage />
+            </PageTransition>
+          )}
+          {route.name === "carrier_settings" && (
+            <PageTransition key="carrier-settings" className="min-h-screen">
+              <CarrierSettingsPage />
+            </PageTransition>
+          )}
+
           {route.name === "dashboard" && <DashboardPage key="dashboard" user={user!} bookings={bookings} />}
           {route.name === "capacity" && (
             <PageTransition key="capacity" className="min-h-screen pt-24">
@@ -1133,6 +1419,21 @@ export default function App() {
                   <p className="text-lg text-gray-500">Find available cargo space across our network</p>
                 </div>
                 <SearchCapacityInline onBook={handleBook} showToast={showToast} />
+              </div>
+            </PageTransition>
+          )}
+          {route.name === "ai_booking" && (
+            <PageTransition key="ai-booking" className="min-h-screen pt-24 pb-12">
+              <div className="max-w-7xl mx-auto px-6 space-y-6">
+                <div>
+                  <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#1A1A1A] mb-3">
+                    AI Booking Copilot
+                  </h1>
+                  <p className="text-lg text-gray-500">
+                    Describe your shipment in plain English. We’ll search, price, and book for you.
+                  </p>
+                </div>
+                <AIChatBooking onBook={handleBook} showToast={showToast} userRole={user!.role} />
               </div>
             </PageTransition>
           )}
@@ -1158,9 +1459,79 @@ export default function App() {
             </PageTransition>
           )}
           {route.name === "analytics" && <AnalyticsPage key="analytics" />}
+          {route.name === "booking_workspace" && (
+            <PageTransition key="booking-workspace" className="min-h-screen">
+              <AdvancedBookingWorkspace />
+            </PageTransition>
+          )}
+          {route.name === "lane_intelligence" && (
+            <PageTransition key="lane-intelligence" className="min-h-screen">
+              <LaneIntelligencePage />
+            </PageTransition>
+          )}
+          {route.name === "approval_queue" && (
+            <PageTransition key="approval-queue" className="min-h-screen">
+              <ApprovalQueuePage />
+            </PageTransition>
+          )}
+          {route.name === "fallback_decisions" && (
+            <PageTransition key="fallback-decisions" className="min-h-screen">
+              <FallbackViewerPage />
+            </PageTransition>
+          )}
+          {route.name === "carrier_performance" && (
+            <PageTransition key="carrier-performance" className="min-h-screen">
+              <CarrierPerformancePage />
+            </PageTransition>
+          )}
+          {route.name === "booking_rules_playground" && (
+            <PageTransition key="booking-rules" className="min-h-screen">
+              <BookingRulesPlayground />
+            </PageTransition>
+          )}
+          {route.name === "trust_compliance" && (
+            <PageTransition key="trust-compliance" className="min-h-screen">
+              <TrustCompliancePage userRole={user!.role} />
+            </PageTransition>
+          )}
           {route.name === "capabilities" && (
             <PageTransition key="capabilities" className="min-h-screen pt-16">
               <CapabilitiesPage />
+            </PageTransition>
+          )}
+          {route.name === "ops_console" && (
+            <PageTransition key="ops" className="min-h-screen pt-16">
+              <OperationsConsolePage />
+            </PageTransition>
+          )}
+          {route.name === "integration_hub" && (
+            <PageTransition key="integrations" className="min-h-screen pt-16">
+              <IntegrationHubPage />
+            </PageTransition>
+          )}
+          {route.name === "tenant_admin" && (
+            <PageTransition key="tenant-admin" className="min-h-screen pt-16">
+              <TenantAdminPage />
+            </PageTransition>
+          )}
+          {route.name === "workflow_builder" && (
+            <PageTransition key="workflow" className="min-h-screen pt-16">
+              <WorkflowBuilderPage />
+            </PageTransition>
+          )}
+          {route.name === "usage_metering" && (
+            <PageTransition key="usage" className="min-h-screen pt-16">
+              <UsageMeteringPage />
+            </PageTransition>
+          )}
+          {route.name === "intelligence" && (
+            <PageTransition key="intelligence" className="min-h-screen pt-16">
+              <IntelligencePage />
+            </PageTransition>
+          )}
+          {route.name === "pricing" && (
+            <PageTransition key="pricing" className="min-h-screen">
+              <PricingPage />
             </PageTransition>
           )}
           {route.name === "admin" && (
@@ -1169,6 +1540,11 @@ export default function App() {
                 <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#1A1A1A] mb-4">Airline Administration</h1>
                 <p className="text-lg text-gray-500">Manage capacity and bookings</p>
               </div>
+            </PageTransition>
+          )}
+          {route.name === "carrier_dashboard" && (
+            <PageTransition key="carrier" className="min-h-screen pt-16">
+              <CarrierDashboardPage userEmail={user!.email} />
             </PageTransition>
           )}
           {route.name === "reconciliation" && (

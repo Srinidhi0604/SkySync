@@ -1,18 +1,36 @@
-# Load testing
+# Load Testing
 
-Run locally:
+We use k6 for load testing the booking flow to make sure it can handle real-world traffic.
+
+## Running Tests Locally
+
+Set up your environment variables and run the booking stress test:
+
 ```bash
-GATEWAY_URL=http://localhost:8080 TEST_FLIGHT_ID=<id> k6 run load/booking_stress_test.js
+export GATEWAY_URL=http://localhost:8080
+export TEST_FLIGHT_ID=your-flight-id-here
+k6 run load/booking_stress_test.js
 ```
 
-Suggested staging threshold: p95 < 800ms, error rate <1%.
+You'll need to get a valid flight ID from your running system first.
 
-Report template:
-- Date, build/tag
-- RPS achieved, VUs
-- Error rate, p95/p99 latency
-- CPU/mem per service (from Prometheus)
-- Notes on saturation (Redis, Postgres, RabbitMQ)
+## Performance Targets
+
+For staging environments, we aim for:
+- 95th percentile latency under 800ms
+- Error rate below 1%
+
+## Test Reporting
+
+When running performance tests, please include:
+
+- Date and build/commit hash
+- Requests per second achieved and virtual users used
+- Error rates and latency percentiles (p50, p95, p99)
+- CPU and memory usage per service (from Prometheus metrics)
+- Any observations about system bottlenecks (database, Redis, message queues)
+
+This helps us understand how the system behaves under load and identify performance bottlenecks before they affect production.
 
 
 

@@ -1,33 +1,55 @@
-# Helm deployment notes
+# Deploying SkySync with Helm
 
-## Prereqs
-- Helm 3.x, kubectl access to staging/production clusters.
-- Secrets managed via Vault/KMS or Kubernetes secrets injected by CI (no plaintext committed).
-- Images hosted in registry (examples use `ghcr.io/org`).
+This directory contains Helm charts for deploying SkySync to Kubernetes clusters.
 
-## Render / dry-run
+## Prerequisites
+
+You'll need:
+- Helm 3.x installed
+- kubectl configured with access to your cluster
+- A container registry (we use GitHub Container Registry in examples)
+- External secret management (Vault, AWS Secrets Manager, etc.)
+
+## Quick Deployment
+
+First, do a dry run to see what will be created:
+
 ```bash
-helm template cargoshare charts/api-gateway --values charts/values-staging.yaml
+helm template sky-sync charts/api-gateway --values charts/values-staging.yaml
 ```
 
-## Deploy
+Deploy to staging:
+
 ```bash
 helm upgrade --install api-gateway charts/api-gateway \
   --set image.tag=$IMAGE_TAG \
   --values charts/values-staging.yaml
 ```
 
-Repeat for `auth`, `aggregator`, `booking`, `ledger`, `connector-stub`, `search`, `frontend`.
+Repeat this for each service: `auth`, `aggregator`, `booking`, `ledger`, `connector-stub`, `search`, and `frontend`.
 
-## Secrets
-- Use external secret stores (Vault, AWS Secrets Manager, GCP Secret Manager) to supply DB URLs, JWT keys, and HMAC keys.
-- In-cluster Secret manifests are placeholders only; wire them via ExternalSecrets or sealed-secrets.
+## Security & Secrets
 
-## TLS / ingress
-- Terminate TLS with ingress controller; example values include cert-manager annotations and secret names for staging/production.
+We don't commit secrets to the repo. Instead:
 
-## Autoscaling
-- HPA manifests included; set `hpa.enabled=true` and adjust CPU/custom metrics in values.
+- Use external secret management systems like Vault or cloud providers' secret managers
+- The in-cluster secret manifests are just templates
+- Wire them up using tools like ExternalSecrets or sealed-secrets
+
+You'll need to provide:
+- Database connection strings
+- JWT signing keys
+- API keys for external services
+
+## Networking
+
+The charts include ingress configuration with TLS termination. We use cert-manager for automatic certificate management. The values files have examples for both staging and production environments.
+
+## Scaling
+
+Horizontal Pod Autoscalers are included but disabled by default. Enable them by setting `hpa.enabled=true` in your values file, and adjust the CPU/memory thresholds as needed.
+
+For high-traffic scenarios, you might want to use custom metrics based on queue length (RabbitMQ) or request rate.
 
 
 
