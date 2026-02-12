@@ -14,13 +14,20 @@
 
 const BASE =
   (typeof window !== "undefined" && (window as any).__API_BASE__) ||
-  (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_API_BASE) ||
+  (typeof process !== "undefined" && typeof process.env !== "undefined" && (process.env as any).VITE_API_BASE) ||
   "http://localhost:8080";
 
-export const FEATURE_FLAG_NEW_UI =
-  (typeof window !== "undefined" && (window as any).__FEATURE_FLAG_NEW_UI__) ??
-  (typeof import.meta !== "undefined" && (import.meta as any).env?.FEATURE_FLAG_NEW_UI) ??
-  true;
+export function getNewUiFlag(): boolean {
+  if (typeof window !== "undefined" && (window as any).__FEATURE_FLAG_NEW_UI__ !== undefined) {
+    return !!(window as any).__FEATURE_FLAG_NEW_UI__;
+  }
+  if (typeof process !== "undefined" && typeof process.env !== "undefined" && (process.env as any).FEATURE_FLAG_NEW_UI !== undefined) {
+    return (process.env as any).FEATURE_FLAG_NEW_UI === "true";
+  }
+  return true;
+}
+
+export const FEATURE_FLAG_NEW_UI = getNewUiFlag();
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 

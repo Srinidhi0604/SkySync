@@ -1,0 +1,9 @@
+{
+  "name": "skysync-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cd ../.. && npm run frontend:build && npm run frontend:css"
+  }
+}
+

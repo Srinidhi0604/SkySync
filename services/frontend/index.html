@@ -3,9 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="gateway-url" content="http://localhost:8080" />
+    <meta name="gateway-url" content="http://localhost:8080" id="gateway-url-meta" />
     <title>CargoShare</title>
     <link rel="icon" href="data:," />
+    <script>
+      // API base URL will be injected at build time
+      window.__GATEWAY_URL__ = window.__GATEWAY_URL__ || 'http://localhost:8080';
+    </script>
     <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">

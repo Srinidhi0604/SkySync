@@ -1,41 +1,44 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LogIn, X, AlertCircle, Truck, Plane, Shield } from 'lucide-react';
+import { LogIn, X, AlertCircle, Truck, Plane, Shield, Sparkles, ArrowRight, Globe, Zap, BarChart3 } from 'lucide-react';
 
 type UserRole = "forwarder" | "carrier" | "admin";
 
 const Header: React.FC<{ onLoginClick: () => void }> = ({ onLoginClick }) => {
   return (
-    <header className="w-full py-6 px-6 md:px-12 flex items-center justify-between max-w-[1440px] mx-auto bg-white relative z-50">
+    <header className="w-full py-4 px-6 md:px-12 flex items-center justify-between max-w-[1440px] mx-auto bg-white/80 backdrop-blur-xl fixed top-0 left-0 right-0 z-50 border-b border-gray-100">
       {/* Logo Section */}
-      <div className="flex items-center gap-2">
-        <div className="w-8 h-8 bg-[#1A1A1A] rounded-lg flex items-center justify-center text-white">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-200">
            {/* @ts-ignore */}
-           <iconify-icon icon="solar:box-minimalistic-linear" width="20"></iconify-icon>
+           <iconify-icon icon="solar:box-minimalistic-linear" width="22"></iconify-icon>
         </div>
-        <span className="font-bold text-xl tracking-tight leading-none pt-0.5 text-[#1A1A1A]">CargoShare</span>
+        <span className="font-bold text-xl tracking-tight leading-none text-[#1A1A1A]">SkySync</span>
       </div>
 
-      {/* Center Mobile Menu Toggle */}
-      <div className="hidden md:flex items-center justify-center">
-         <button className="p-3 bg-gray-100 rounded-full hover:bg-gray-200 transition-colors flex items-center justify-center text-[#1A1A1A]">
-            {/* @ts-ignore */}
-            <iconify-icon icon="solar:hamburger-menu-linear" width="24"></iconify-icon>
-         </button>
-      </div>
+      {/* Center Navigation */}
+      <nav className="hidden md:flex items-center gap-8">
+        {['Products', 'Solutions', 'Pricing', 'About'].map((item) => (
+          <button key={item} className="text-sm font-medium text-gray-600 hover:text-[#1A1A1A] transition-colors">
+            {item}
+          </button>
+        ))}
+      </nav>
 
-      {/* Right Contact Section */}
-      <div className="flex items-center gap-4 md:gap-6">
-        <a href="tel:+15551234567" className="hidden lg:flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-black transition-colors">
-          {/* @ts-ignore */}
-          <iconify-icon icon="solar:phone-calling-linear" width="18"></iconify-icon>
-          <span>+1 987 654 3210</span>
-        </a>
+      {/* Right Section */}
+      <div className="flex items-center gap-3">
         <button 
           onClick={onLoginClick}
-          className="px-6 py-2.5 bg-[#1A1A1A] text-white rounded-full text-sm font-medium hover:bg-black/90 transition-all duration-300 flex items-center justify-center shadow-lg shadow-gray-200"
+          className="hidden sm:flex px-5 py-2.5 text-sm font-medium text-gray-700 hover:text-[#1A1A1A] transition-colors"
         >
-          <span className="leading-none pt-0.5">Sign In</span>
+          Sign In
+        </button>
+        <button 
+          onClick={onLoginClick}
+          className="px-5 py-2.5 bg-[#1A1A1A] text-white rounded-full text-sm font-medium hover:bg-black transition-all duration-300 flex items-center gap-2 shadow-lg shadow-gray-200 hover:shadow-xl hover:scale-105"
+        >
+          <span>Get Started</span>
+          <ArrowRight size={16} />
         </button>
       </div>
     </header>
@@ -44,73 +47,140 @@ const Header: React.FC<{ onLoginClick: () => void }> = ({ onLoginClick }) => {
 
 const Hero: React.FC<{ onLoginClick: () => void }> = ({ onLoginClick }) => {
   return (
-    <section className="relative flex flex-col items-center w-full max-w-[1440px] mx-auto px-6 md:px-12 pt-12 md:pt-20 pb-0 overflow-visible bg-white">
+    <section className="relative min-h-screen flex flex-col items-center justify-center w-full max-w-[1440px] mx-auto px-6 md:px-12 pt-24 pb-12 overflow-visible bg-gradient-to-b from-white via-blue-50/30 to-white">
       
-      {/* Main Headline Area */}
-      <div className="w-full flex flex-col md:flex-row md:items-end justify-between relative z-20 mb-12">
-        
-        {/* Left Headline */}
-        <div className="md:w-3/5 flex flex-col max-w-2xl">
-          <h1 className="text-5xl md:text-7xl lg:text-8xl leading-[0.95] tracking-tight text-[#1A1A1A]">
-            <span className="block font-bold">Seamless</span>
-            <span className="block font-bold">Cargo <span className="font-serif italic font-normal ml-2">Control</span></span>
-          </h1>
-        </div>
-
-        {/* Right Info Box */}
-        <div className="md:w-2/5 mt-8 md:mt-0 flex flex-col items-start md:pl-12 relative pb-2 max-w-md">
-           {/* Decorative curved line SVG background */}
-           <svg 
-             className="absolute -top-16 -left-16 w-[300px] h-[300px] text-gray-200 pointer-events-none hidden md:block opacity-60 z-0"
-             viewBox="0 0 300 300" 
-             fill="none" 
-             xmlns="http://www.w3.org/2000/svg"
-           >
-             <path d="M150 0C67.1573 0 0 67.1573 0 150" stroke="currentColor" strokeWidth="1" />
-           </svg>
-            
-           {/* Red sparkle accent */}
-           <div className="absolute -left-8 top-12 text-red-500 animate-pulse z-10">
-             {/* @ts-ignore */}
-             <iconify-icon icon="solar:star-linear" width="32"></iconify-icon>
-           </div>
-
-           <p className="text-lg md:text-xl text-gray-600 leading-relaxed max-w-sm mb-8 relative z-10">
-             Ship confidently with up to <span className="font-bold text-black">85% savings</span> from top carriers. Join <span className="font-bold text-black">200,000+</span> merchants saving time and money.
-           </p>
-
-           <button 
-             onClick={onLoginClick}
-             className="group relative z-10 flex items-center gap-3 bg-[#1A1A1A] text-white pl-6 pr-4 py-4 rounded-full font-medium hover:bg-black hover:scale-105 transition-all duration-300 shadow-xl shadow-gray-200"
-           >
-             <span className="leading-none pb-0.5">Get Started</span>
-             <div className="bg-white/20 rounded-full p-1 group-hover:bg-white/30 transition-colors flex items-center justify-center">
-               {/* @ts-ignore */}
-               <iconify-icon icon="solar:arrow-right-linear" width="18"></iconify-icon>
-             </div>
-           </button>
-        </div>
+      {/* Floating decorative elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <motion.div 
+          animate={{ y: [0, -20, 0], rotate: [0, 5, 0] }}
+          transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute top-32 left-[10%] w-20 h-20 bg-blue-100 rounded-2xl opacity-60"
+        />
+        <motion.div 
+          animate={{ y: [0, 20, 0], rotate: [0, -5, 0] }}
+          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute top-48 right-[15%] w-16 h-16 bg-indigo-100 rounded-xl opacity-50"
+        />
+        <motion.div 
+          animate={{ y: [0, 15, 0] }}
+          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute bottom-40 left-[20%] w-12 h-12 bg-emerald-100 rounded-full opacity-40"
+        />
       </div>
+      
+      {/* Badge */}
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-full mb-8"
+      >
+        <Sparkles size={16} className="text-blue-600" />
+        <span className="text-sm font-medium text-blue-700">AI-Powered Cargo Intelligence</span>
+      </motion.div>
 
-      {/* Main Visual - Cargo Plane over Container Port */}
-      <div className="relative w-full mt-6 md:mt-0 z-10 pointer-events-none select-none flex justify-center">
-        <div className="relative w-full max-w-5xl aspect-[16/9] md:aspect-[2.2/1] overflow-hidden rounded-t-3xl shadow-2xl">
-            <img 
-                src="https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=1920&q=80"
-                alt="Cargo plane flying over container port at night"
-                className="w-full h-full object-cover object-center bg-gray-900"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1494412574643-ff11b0a5c1c3?auto=format&fit=crop&w=1920&q=80';
-                }}
-                style={{
-                    maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 70%, rgba(0,0,0,0) 100%)',
-                    WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 70%, rgba(0,0,0,0) 100%)'
-                }}
-            />
-             {/* Gradient Overlay to ensure smooth blend into white background */}
-            <div className="absolute bottom-0 left-0 w-full h-32 bg-gradient-to-t from-[#FFFFFF] via-[#FFFFFF]/80 to-transparent"></div>
+      {/* Main Headline */}
+      <motion.div 
+        initial={{ opacity: 0, y: 30 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+        className="text-center max-w-4xl mb-8"
+      >
+        <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tight text-[#1A1A1A] leading-[1.05]">
+          The Future of
+          <span className="block bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent">
+            Air Cargo
+          </span>
+        </h1>
+      </motion.div>
+
+      {/* Subheadline */}
+      <motion.p 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+        className="text-lg md:text-xl text-gray-600 max-w-2xl text-center mb-10 leading-relaxed"
+      >
+        Book cargo capacity in seconds with AI. Compare rates from <span className="font-semibold text-[#1A1A1A]">500+ airlines</span>, 
+        track shipments in real-time, and save up to <span className="font-semibold text-[#1A1A1A]">85%</span> on shipping costs.
+      </motion.p>
+
+      {/* CTA Buttons */}
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.4 }}
+        className="flex flex-col sm:flex-row items-center gap-4 mb-16"
+      >
+        <button 
+          onClick={onLoginClick}
+          className="group flex items-center gap-3 bg-[#1A1A1A] text-white px-8 py-4 rounded-full font-semibold hover:bg-black hover:scale-105 transition-all duration-300 shadow-xl shadow-gray-300/50"
+        >
+          <span>Start Shipping Free</span>
+          <div className="bg-white/20 rounded-full p-1 group-hover:bg-white/30 transition-colors">
+            <ArrowRight size={18} />
+          </div>
+        </button>
+        <button className="flex items-center gap-2 px-6 py-4 text-gray-700 font-medium hover:text-[#1A1A1A] transition-colors">
+          <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
+            {/* @ts-ignore */}
+            <iconify-icon icon="solar:play-bold" width="16"></iconify-icon>
+          </div>
+          <span>Watch Demo</span>
+        </button>
+      </motion.div>
+
+      {/* Stats */}
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.5 }}
+        className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12 mb-16"
+      >
+        {[
+          { value: "200K+", label: "Active Merchants" },
+          { value: "500+", label: "Partner Airlines" },
+          { value: "$2B+", label: "Cargo Booked" },
+          { value: "99.9%", label: "Uptime SLA" },
+        ].map((stat, i) => (
+          <div key={i} className="text-center">
+            <div className="text-3xl md:text-4xl font-bold text-[#1A1A1A] mb-1">{stat.value}</div>
+            <div className="text-sm text-gray-500">{stat.label}</div>
+          </div>
+        ))}
+      </motion.div>
+
+      {/* Dashboard Preview */}
+      <motion.div 
+        initial={{ opacity: 0, y: 40 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.6, duration: 0.6 }}
+        className="relative w-full max-w-5xl"
+      >
+        <div className="absolute inset-0 bg-gradient-to-t from-white via-transparent to-transparent z-10 pointer-events-none" />
+        <div className="relative rounded-2xl overflow-hidden shadow-2xl shadow-gray-300/50 border border-gray-200 bg-white">
+          <div className="bg-gray-50 px-4 py-3 border-b border-gray-100 flex items-center gap-2">
+            <div className="flex gap-1.5">
+              <div className="w-3 h-3 rounded-full bg-red-400" />
+              <div className="w-3 h-3 rounded-full bg-yellow-400" />
+              <div className="w-3 h-3 rounded-full bg-green-400" />
+            </div>
+            <div className="flex-1 flex justify-center">
+              <div className="px-4 py-1 bg-white rounded-md text-xs text-gray-500 border border-gray-200">
+                app.skysync.io
+              </div>
+            </div>
+          </div>
+          <img 
+            src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=1920&q=80"
+            alt="Modern logistics dashboard"
+            className="w-full aspect-[16/9] object-cover"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1494412574643-ff11b0a5c1c3?auto=format&fit=crop&w=1920&q=80';
+            }}
+          />
         </div>
-      </div>
+      </motion.div>
 
     </section>
   );
@@ -168,13 +238,13 @@ const LoginModal: React.FC<{
         >
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-[#1A1A1A] rounded-xl flex items-center justify-center text-white">
+              <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-200">
                 {/* @ts-ignore */}
                 <iconify-icon icon="solar:box-minimalistic-linear" width="24"></iconify-icon>
               </div>
               <div>
-                <h2 className="text-xl font-bold text-[#1A1A1A]">Sign in</h2>
-                <p className="text-xs text-gray-500">Select your role and access CargoShare</p>
+                <h2 className="text-xl font-bold text-[#1A1A1A]">Welcome to SkySync</h2>
+                <p className="text-xs text-gray-500">Select your role to continue</p>
               </div>
             </div>
             <button onClick={onClose} className="p-2 text-gray-400 hover:text-[#1A1A1A] transition-colors">
@@ -281,6 +351,25 @@ const LoginModal: React.FC<{
   );
 };
 
+// Feature Card Component
+const FeatureCard: React.FC<{ 
+  icon: React.ReactNode; 
+  title: string; 
+  description: string;
+  gradient: string;
+}> = ({ icon, title, description, gradient }) => (
+  <motion.div 
+    whileHover={{ y: -5, scale: 1.02 }}
+    className="group relative p-8 bg-white rounded-2xl border border-gray-100 hover:border-gray-200 hover:shadow-xl transition-all duration-300"
+  >
+    <div className={`w-14 h-14 rounded-xl ${gradient} flex items-center justify-center text-white mb-6 shadow-lg group-hover:scale-110 transition-transform`}>
+      {icon}
+    </div>
+    <h3 className="text-xl font-bold text-[#1A1A1A] mb-3">{title}</h3>
+    <p className="text-gray-600 leading-relaxed">{description}</p>
+  </motion.div>
+);
+
 export const LandingPage: React.FC<{
   onLogin: (email: string, password: string, role: UserRole) => void;
   loginError: string;
@@ -293,33 +382,127 @@ export const LandingPage: React.FC<{
       <Header onLoginClick={() => setIsLoginOpen(true)} />
       <Hero onLoginClick={() => setIsLoginOpen(true)} />
       
-      {/* Features Grid from Capabilities Page as "Below Fold" content */}
-      <section className="max-w-[1440px] mx-auto px-6 md:px-12 py-20 border-t border-gray-100">
-        <div className="grid md:grid-cols-2 gap-12 lg:gap-20">
-            <div className="flex flex-col justify-center">
-                <h2 className="text-4xl font-bold mb-6">Global Infrastructure</h2>
-                <p className="text-lg text-gray-600 mb-8">
-                    Access the best shipping rates while automating your fulfillment workflows for faster, cheaper, and more sustainable deliveries.
-                </p>
-            </div>
-            <div className="grid grid-cols-2 gap-8">
-                {[
-                    { title: "Intelligent Routing", icon: "solar:routing-2-linear" },
-                    { title: "Inventory Sync", icon: "solar:box-minimalistic-linear" },
-                    { title: "Freight Forwarding", icon: "solar:globe-linear" },
-                    { title: "Payments & Tax", icon: "solar:bill-check-linear" }
-                ].map((item, i) => (
-                    <div key={i} className="flex flex-col gap-4 p-6 bg-gray-50 rounded-2xl hover:bg-gray-100 transition-colors">
-                        <div className="text-[#1A1A1A]">
-                            {/* @ts-ignore */}
-                            <iconify-icon icon={item.icon} width="32"></iconify-icon>
-                        </div>
-                        <h3 className="font-semibold text-lg">{item.title}</h3>
-                    </div>
-                ))}
-            </div>
+      {/* Features Section */}
+      <section className="max-w-[1440px] mx-auto px-6 md:px-12 py-24">
+        <div className="text-center mb-16">
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 border border-emerald-100 rounded-full mb-6"
+          >
+            <Zap size={16} className="text-emerald-600" />
+            <span className="text-sm font-medium text-emerald-700">Powerful Features</span>
+          </motion.div>
+          <motion.h2 
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="text-4xl md:text-5xl font-bold text-[#1A1A1A] mb-4"
+          >
+            Everything you need to ship smarter
+          </motion.h2>
+          <motion.p 
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.1 }}
+            className="text-lg text-gray-600 max-w-2xl mx-auto"
+          >
+            From instant rate comparison to AI-powered booking, we've built the tools that modern logistics teams need.
+          </motion.p>
+        </div>
+
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <FeatureCard 
+            icon={<Sparkles size={24} />}
+            title="AI Booking Copilot"
+            description="Describe your shipment in plain English. Our AI finds the best rates and books automatically."
+            gradient="bg-gradient-to-br from-blue-500 to-indigo-600"
+          />
+          <FeatureCard 
+            icon={<Globe size={24} />}
+            title="Global Network"
+            description="Access 500+ airlines and carriers worldwide with real-time capacity and pricing."
+            gradient="bg-gradient-to-br from-emerald-500 to-teal-600"
+          />
+          <FeatureCard 
+            icon={<BarChart3 size={24} />}
+            title="Smart Analytics"
+            description="Track performance, identify savings opportunities, and optimize your supply chain."
+            gradient="bg-gradient-to-br from-purple-500 to-pink-600"
+          />
+          <FeatureCard 
+            icon={<Zap size={24} />}
+            title="Instant Quotes"
+            description="Get real-time pricing from multiple carriers in seconds, not hours."
+            gradient="bg-gradient-to-br from-amber-500 to-orange-600"
+          />
+          <FeatureCard 
+            icon={<Shield size={24} />}
+            title="Enterprise Security"
+            description="SOC 2 Type II certified with end-to-end encryption and role-based access."
+            gradient="bg-gradient-to-br from-slate-600 to-gray-800"
+          />
+          <FeatureCard 
+            icon={<Truck size={24} />}
+            title="Live Tracking"
+            description="Real-time visibility into every shipment with proactive alerts and updates."
+            gradient="bg-gradient-to-br from-cyan-500 to-blue-600"
+          />
         </div>
       </section>
+
+      {/* CTA Section */}
+      <section className="max-w-[1440px] mx-auto px-6 md:px-12 py-24">
+        <motion.div 
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1A1A1A] to-gray-900 p-12 md:p-16 text-center"
+        >
+          <div className="absolute inset-0 opacity-30">
+            <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-500 rounded-full blur-3xl" />
+            <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-purple-500 rounded-full blur-3xl" />
+          </div>
+          <div className="relative z-10">
+            <h2 className="text-3xl md:text-5xl font-bold text-white mb-6">
+              Ready to transform your logistics?
+            </h2>
+            <p className="text-lg text-gray-300 max-w-2xl mx-auto mb-10">
+              Join 200,000+ merchants who trust SkySync for their cargo needs. Start shipping smarter today.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <button 
+                onClick={() => setIsLoginOpen(true)}
+                className="flex items-center gap-2 px-8 py-4 bg-white text-[#1A1A1A] rounded-full font-semibold hover:bg-gray-100 transition-colors shadow-xl"
+              >
+                <span>Get Started Free</span>
+                <ArrowRight size={18} />
+              </button>
+              <button className="flex items-center gap-2 px-8 py-4 text-white font-medium hover:text-gray-200 transition-colors">
+                <span>Talk to Sales</span>
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-gray-100 py-12 px-6 md:px-12">
+        <div className="max-w-[1440px] mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center text-white">
+              {/* @ts-ignore */}
+              <iconify-icon icon="solar:box-minimalistic-linear" width="18"></iconify-icon>
+            </div>
+            <span className="font-bold text-lg text-[#1A1A1A]">SkySync</span>
+          </div>
+          <div className="text-sm text-gray-500">
+            © 2024 SkySync. All rights reserved.
+          </div>
+        </div>
+      </footer>
 
       <LoginModal 
         isOpen={isLoginOpen} 

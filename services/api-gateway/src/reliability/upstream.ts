@@ -1,4 +1,11 @@
-import fetch, { RequestInit } from "cross-fetch";
+import fetch from "cross-fetch";
+
+type RequestInit = {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  signal?: AbortSignal;
+};
 import { log } from "../../../shared/logger";
 
 type BreakerState = {

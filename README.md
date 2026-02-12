@@ -63,9 +63,30 @@ Check out `openapi/openapi.yaml` for the complete API specification. Each servic
 
 ## Deployment
 
+### Frontend (Vercel)
+
+The frontend can be deployed to Vercel for easy hosting:
+
+```bash
+# Install Vercel CLI
+npm i -g vercel
+
+# Deploy
+vercel --prod
+```
+
+See `DEPLOY_VERCEL.md` for detailed instructions and backend deployment options.
+
+### Backend & Infrastructure
+
 - CI/CD is set up in `.github/workflows/`
 - Helm charts are in the `charts/` directory
-- See `helm/README.md` for deployment instructions
+- See `helm/README.md` for Kubernetes deployment instructions
+
+**Note**: The backend requires PostgreSQL, Redis, Elasticsearch, and RabbitMQ. For production, consider:
+- Railway or Render for quick setup
+- AWS/GCP/Azure for enterprise deployments
+- See `DEPLOY_VERCEL.md` for backend hosting recommendations
 
 This is a solid foundation for an air cargo booking platform. The code is production-ready with proper error handling, logging, and monitoring built in.
 

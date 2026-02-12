@@ -342,6 +342,9 @@ function canAccess(route: Route, role: UserRole): boolean {
       "pricing", // Subscription plans page available to all roles
       "ops_console", // Platform operations
       "integration_hub", // Integrations
+      "workflow_builder",
+      "usage_metering",
+      "intelligence",
     ].includes(name)) return true;
     // Everything else is blocked for carrier (no buyer view)
     return false;
@@ -356,18 +359,18 @@ function canAccess(route: Route, role: UserRole): boolean {
     return true;
   }
   // Approval queue: Admin + Carrier only
-  if (name === "approval_queue") return role === "admin" || role === "carrier";
+  if (name === "approval_queue") return role === "admin";
   // Trust & Compliance: Admin + Carrier (read-only for carrier)
-  if (name === "trust_compliance") return role === "admin" || role === "carrier";
+  if (name === "trust_compliance") return role === "admin";
   // Booking Rules Playground (Demo): Admin only
   if (name === "booking_rules_playground") return role === "admin";
   // Platform pages (Demo)
   if (["ops_console", "integration_hub", "workflow_builder", "usage_metering", "intelligence"].includes(name)) {
-    return role === "admin" || role === "carrier";
+    return role === "admin";
   }
   if (name === "tenant_admin") return role === "admin";
-  if (name === "carrier_dashboard") return role === "carrier" || role === "admin";
-  if (name === "admin") return role === "admin" || role === "carrier";
+  if (name === "carrier_dashboard") return role === "admin";
+  if (name === "admin") return role === "admin";
   if (name === "reconciliation" || name === "settings") return role === "admin";
   return false;
 }
@@ -884,7 +887,7 @@ const AnalyticsPage: React.FC = () => (
 
 // --- SEARCH CAPACITY INLINE (LIGHT THEME) ---
 const SearchCapacityInline: React.FC<{
-  onBook: (flight: Flight, amount: number) => void;
+  onBook: (flight: { flight_id: string; airline_id: string; flight_number: string; available_kg: number }, amount: number) => void;
   showToast: (msg: string, type?: Toast["type"]) => void;
 }> = ({ onBook, showToast }) => {
   const [origin, setOrigin] = useState("BLR");
@@ -1094,28 +1097,51 @@ const SearchCapacityInline: React.FC<{
 };
 
 // --- BOOKING DETAIL PAGE (LIGHT THEME) ---
-const BookingDetailPage: React.FC<{ id: string; showToast: (msg: string, type?: Toast["type"]) => void }> = ({ id, showToast }) => {
+const BookingDetailPage: React.FC<{ id: string; showToast: (msg: string, type?: Toast["type"]) => void; bookings?: Booking[] }> = ({ id, showToast, bookings = [] }) => {
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
+      
+      // Check if this is a demo booking (stored locally, not in backend)
+      if (id.startsWith('demo-booking-')) {
+        const demoBooking = bookings.find(b => b.id === id);
+        if (demoBooking) {
+          setBooking(demoBooking);
+        }
+        setLoading(false);
+        return;
+      }
+      
       try {
         const res = await fetch(`${base}/bookings/${id}`, { headers: tenantHeaders() });
         if (res.ok) {
           setBooking(await res.json());
         } else {
-          showToast("Booking not found", "error");
+          // Try to find in local bookings as fallback
+          const localBooking = bookings.find(b => b.id === id);
+          if (localBooking) {
+            setBooking(localBooking);
+          } else {
+            showToast("Booking not found", "error");
+          }
         }
       } catch (err) {
-        showToast("Failed to load booking", "error");
+        // Try to find in local bookings as fallback
+        const localBooking = bookings.find(b => b.id === id);
+        if (localBooking) {
+          setBooking(localBooking);
+        } else {
+          showToast("Failed to load booking", "error");
+        }
       } finally {
         setLoading(false);
       }
     };
     load();
-  }, [id]);
+  }, [id, bookings]);
 
   if (loading) {
     return (
@@ -1288,12 +1314,34 @@ export default function App() {
     navigateHash("/");
   };
 
-  const handleBook = async (flight: Flight, amount: number) => {
+  const handleBook = async (
+    flight: { flight_id: string; airline_id: string; flight_number: string; available_kg: number },
+    amount: number
+  ) => {
     if (!user) {
       showToast("Please sign in to book", "error");
       setLoginModalOpen(true);
       return;
     }
+    
+    // Handle mock/demo bookings locally (for demo mode when backend unavailable)
+    const isMockFlight = flight.flight_id?.startsWith('mock-') || flight.flight_id?.startsWith('MOCK-');
+    if (isMockFlight) {
+      const mockBooking: Booking = {
+        id: `demo-booking-${Date.now()}`,
+        flight_id: flight.flight_id,
+        airline_id: flight.airline_id,
+        amount_kg: amount,
+        status: "CONFIRMED",
+        idempotency_key: generateIdempotencyKey(),
+        created_at: new Date().toISOString(),
+      };
+      showToast("Demo booking confirmed!", "success");
+      setBookings((b) => [mockBooking, ...b]);
+      navigateHash(`/bookings/${mockBooking.id}`);
+      return;
+    }
+    
     try {
       const idkKey = generateIdempotencyKey();
       const res = await fetch(`${base}/bookings`, {
@@ -1444,7 +1492,7 @@ export default function App() {
               </div>
             </PageTransition>
           )}
-          {route.name === "booking_detail" && <BookingDetailPage key={`booking-${route.id}`} id={route.id} showToast={showToast} />}
+          {route.name === "booking_detail" && <BookingDetailPage key={`booking-${route.id}`} id={route.id} showToast={showToast} bookings={bookings} />}
           {route.name === "tracking" && (
             <PageTransition key="tracking" className="min-h-screen pt-24">
               <div className="max-w-7xl mx-auto px-6">

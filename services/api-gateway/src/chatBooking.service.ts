@@ -154,7 +154,7 @@ export async function handleChatBooking(payload: {
   const pricePerKg = best.price_usd / Math.max(intent.weight, 1);
   const role = normalizeRole(payload.user.role);
 
-  const permission = checkPermission(payload.user, "book", { weight: intent.weight, pricePerKg, route: `${best.origin}-${best.destination}` });
+  const permission = checkPermission(payload.user, "book", { action: "book", weight: intent.weight, pricePerKg, route: `${best.origin}-${best.destination}` });
   audit({
     id: `audit-${Date.now()}`,
     user: payload.user.email,

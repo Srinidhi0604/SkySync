@@ -1,5 +1,5 @@
 import React from "react";
-import { GitBranch, CheckCircle2, Timer, Play } from "lucide-react";
+import { GitBranch, CheckCircle2, Timer, Play, Workflow as Flowchart } from "lucide-react";
 
 const workflows = [
   { name: "High-value booking", steps: 4, sla: "30m", approvals: "Finance + Ops" },

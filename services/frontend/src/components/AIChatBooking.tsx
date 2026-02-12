@@ -15,6 +15,7 @@ const quickPrompts = [
   "Book 800kg from BLR to LHR tomorrow",
   "Find cheapest capacity JFK to LAX this week",
   "Show fast flights from SIN to FRA",
+  "Compare rates DEL to AMS",
 ];
 
 function parseQuery(message: string) {
@@ -35,7 +36,7 @@ export const AIChatBooking: React.FC<Props> = ({ onBook, showToast, userRole }) 
   const [messages, setMessages] = useState<Message[]>([
     {
       sender: "assistant",
-      text: `Hi${userRole ? ` ${userRole}` : ""}! Tell me what you need and I'll find capacity and pricing for you.`,
+      text: `👋 Hello! I'm your AI booking assistant. Tell me your shipment details (origin, destination, weight) and I'll find the best rates for you.\n\nTry: "Find 500kg capacity from JFK to LHR"`,
     },
   ]);
   const [input, setInput] = useState("");
@@ -73,7 +74,7 @@ export const AIChatBooking: React.FC<Props> = ({ onBook, showToast, userRole }) 
     const quotes = await safeCall(
       () => apiClient.getAvailability({ origin: parsed.origin, destination: parsed.destination, date: parsed.date }),
       [],
-      (msg) => showToast(msg, "error")
+      () => {} // Don't show error toast, we'll handle it gracefully
     );
 
     setResults(quotes);
@@ -84,14 +85,22 @@ export const AIChatBooking: React.FC<Props> = ({ onBook, showToast, userRole }) 
     if (quotes.length === 0) {
       setMessages((prev) => [
         ...prev,
-        { sender: "assistant", text: `No live options found for ${parsed.origin} → ${parsed.destination}. Try another lane or date.` },
+        { sender: "assistant", text: `No options available for ${parsed.origin} → ${parsed.destination} at the moment. Try adjusting your search or check back later.` },
       ]);
       return;
     }
 
+    // Check if these are mock/demo results (they have 'mock-' prefix in id)
+    const isDemo = quotes.some(q => q.id.startsWith('mock-'));
+    
     setMessages((prev) => [
       ...prev,
-      { sender: "assistant", text: `Found ${quotes.length} options for ${parsed.origin} → ${parsed.destination}. Review the suggestions and book when ready.` },
+      { 
+        sender: "assistant", 
+        text: isDemo 
+          ? `🎯 Found ${quotes.length} sample options for ${parsed.origin} → ${parsed.destination}. These are demo prices for preview. Connect to live backend for real-time rates.`
+          : `✅ Found ${quotes.length} live options for ${parsed.origin} → ${parsed.destination}. Review the suggestions and book when ready.`
+      },
     ]);
   };
 
@@ -230,9 +239,13 @@ export const AIChatBooking: React.FC<Props> = ({ onBook, showToast, userRole }) 
           ))}
 
           {results.length > 0 && (
-            <div className="text-[11px] text-gray-500 flex items-center gap-2">
-              <AlertCircle size={12} className="text-amber-500" />
-              Pricing is estimated client-side for preview; final price confirmed on booking.
+            <div className="text-[11px] text-gray-500 flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+              <AlertCircle size={12} className="text-amber-500 flex-shrink-0" />
+              <span>
+                {results.some(r => r.id.startsWith('mock-')) 
+                  ? "Demo mode: Sample pricing shown. Connect backend for live rates."
+                  : "Pricing shown is estimated; final price confirmed on booking."}
+              </span>
             </div>
           )}
 

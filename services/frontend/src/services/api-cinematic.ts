@@ -9,14 +9,25 @@
 
 const BASE =
   (typeof window !== "undefined" && (window as any).__API_BASE__) ||
-  (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_API_BASE) ||
+  (typeof process !== "undefined" && typeof process.env !== "undefined" && (process.env as any).VITE_API_BASE) ||
   "http://localhost:8080";
 
-export const FEATURE_FLAG_NEW_UI =
-  (typeof window !== "undefined" && (window as any).__FEATURE_FLAG_NEW_UI__) ??
-  (typeof import.meta !== "undefined" && (import.meta as any).env?.FEATURE_FLAG_NEW_UI) ??
-  localStorage.getItem("FEATURE_FLAG_NEW_UI") === "true" ??
-  true;
+function getNewUiFlag(): boolean {
+  if (typeof window !== "undefined" && (window as any).__FEATURE_FLAG_NEW_UI__ !== undefined) {
+    return !!(window as any).__FEATURE_FLAG_NEW_UI__;
+  }
+  if (typeof process !== "undefined" && typeof process.env !== "undefined" && (process.env as any).FEATURE_FLAG_NEW_UI !== undefined) {
+    return (process.env as any).FEATURE_FLAG_NEW_UI === "true";
+  }
+  if (typeof localStorage !== "undefined") {
+    const stored = localStorage.getItem("FEATURE_FLAG_NEW_UI");
+    if (stored === "true") return true;
+    if (stored === "false") return false;
+  }
+  return true;
+}
+
+export const FEATURE_FLAG_NEW_UI = getNewUiFlag();
 
 // Demo mode: enabled by default (show all features)
 function getDemoModeFlag(): boolean {
@@ -291,20 +302,56 @@ const STATIC_AIRLINES: AirlineUI[] = [
   { id: "CX", name: "Cathay Pacific Cargo" },
 ];
 
+// Mock availability data for when backend is unavailable
+function generateMockAvailability(origin: string, destination: string): AvailabilityUI[] {
+  const airlines = ["ALPHA", "BRAVO", "DHL", "FDX", "LH", "EK", "SQ"];
+  const now = Date.now();
+  
+  return airlines.slice(0, 4 + Math.floor(Math.random() * 3)).map((airlineId, idx) => {
+    const availableKg = 400 + Math.floor(Math.random() * 1600);
+    const transitTime = 6 + Math.floor(Math.random() * 48);
+    const priceBase = 200 + Math.floor(Math.random() * 800);
+    const departureTime = new Date(now + (idx + 1) * 6 * 60 * 60 * 1000).toISOString();
+    
+    return {
+      id: `mock-${airlineId}-${idx}-${Date.now()}`,
+      flight_id: `${airlineId}-${1000 + idx}`,
+      flight_number: `${airlineId.slice(0, 2)}${100 + idx * 11}`,
+      airline_id: airlineId,
+      airline_name: AIRLINE_NAMES[airlineId] || airlineId,
+      origin: origin || "BLR",
+      destination: destination || "LHR",
+      departure_time: departureTime,
+      available_kg: availableKg,
+      transit_time: transitTime,
+      load_percent: Math.floor(Math.random() * 40) + 30,
+      price_usd: priceBase + Math.floor(availableKg * 0.5),
+      status: availableKg > 500 ? "available" : availableKg > 200 ? "limited" : "sold_out",
+    };
+  });
+}
+
 export const apiClient = {
   // NOTE: Backend exposes /search, /bookings, /auth/login — NOT /api/* routes.
   // All calls use exact backend routes to avoid 404 noise.
 
   // Get availability - uses /search endpoint (the only availability endpoint on backend)
+  // Falls back to mock data when backend is unavailable
   getAvailability: async (params: { origin?: string; destination?: string; date?: string }): Promise<AvailabilityUI[]> => {
     const q = new URLSearchParams(params as any).toString();
     const airlines = STATIC_AIRLINES; // No network call for airlines
     try {
-      const data = await api<any[]>({ path: `/search?${q}`, method: "GET" });
-      return data.map((r) => adapters.availability(r, airlines));
+      const data = await api<any[]>({ path: `/search?${q}`, method: "GET", timeoutMs: 5000 });
+      if (Array.isArray(data) && data.length > 0) {
+        return data.map((r) => adapters.availability(r, airlines));
+      }
+      // If backend returns empty, use mock data for demo purposes
+      console.info("[SkySync] No live data, using demo availability");
+      return generateMockAvailability(params.origin || "BLR", params.destination || "LHR");
     } catch (err: any) {
-      // Return empty array on error - UI shows empty state
-      return [];
+      // Return mock data on error for demo purposes
+      console.info("[SkySync] Backend unavailable, using demo availability");
+      return generateMockAvailability(params.origin || "BLR", params.destination || "LHR");
     }
   },
 

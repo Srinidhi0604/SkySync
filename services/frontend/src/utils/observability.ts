@@ -11,8 +11,9 @@ let Sentry: any = null;
 
 if (typeof window !== 'undefined') {
   // Dynamically load Sentry if DSN is available
-  const SENTRY_DSN = (window as any).__SENTRY_DSN__ || 
-    (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_SENTRY_DSN);
+  const SENTRY_DSN =
+    (window as any).__SENTRY_DSN__ ||
+    (typeof process !== "undefined" && typeof process.env !== "undefined" && (process.env as any).VITE_SENTRY_DSN);
   
   if (SENTRY_DSN) {
     // In production, you'd import: import * as Sentry from '@sentry/react'
@@ -22,10 +23,19 @@ if (typeof window !== 'undefined') {
 }
 
 // Feature flag state
-const FEATURE_FLAG_NEW_UI = 
-  (typeof window !== 'undefined' && (window as any).__FEATURE_FLAG_NEW_UI__) ??
-  localStorage.getItem('FEATURE_FLAG_NEW_UI') === 'true' ??
-  true;
+function getNewUiFlag(): boolean {
+  if (typeof window !== 'undefined' && (window as any).__FEATURE_FLAG_NEW_UI__ !== undefined) {
+    return !!(window as any).__FEATURE_FLAG_NEW_UI__;
+  }
+  if (typeof localStorage !== "undefined") {
+    const stored = localStorage.getItem("FEATURE_FLAG_NEW_UI");
+    if (stored === "true") return true;
+    if (stored === "false") return false;
+  }
+  return true;
+}
+
+const FEATURE_FLAG_NEW_UI = getNewUiFlag();
 
 /**
  * Capture error with context
@@ -53,9 +63,9 @@ export function captureError(error: Error, context?: Record<string, any>) {
  * (No backend changes required - sends to external collector or logs)
  */
 export function sendMetrics(event: string, data: Record<string, any>) {
-  const metricsEndpoint = 
+  const metricsEndpoint =
     (typeof window !== 'undefined' && (window as any).__METRICS_ENDPOINT__) ||
-    (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_METRICS_ENDPOINT) ||
+    (typeof process !== "undefined" && typeof process.env !== "undefined" && (process.env as any).VITE_METRICS_ENDPOINT) ||
     null;
 
   if (!metricsEndpoint) {
